@@ -104,12 +104,16 @@ export class Plate extends Entity {
     const k = 1 - Math.exp(-dt * 10);
     this.load += (this.raw - this.load) * k;
     const was = this.active;
+    let want;
     if (this.exact) {
       const off = Math.abs(this.load - this.need);
-      this.active = was ? off < 0.5 : off < 0.4;
+      want = was ? off < 0.5 : off < 0.4;
     } else {
-      this.active = was ? this.load > this.need - 0.5 : this.load > this.need - 0.35;
+      want = was ? this.load > this.need - 0.5 : this.load > this.need - 0.35;
     }
+    // debounce: a jolt (someone jumping off) must not flicker the doors
+    if (want !== was) { this.pend = (this.pend || 0) + dt; if (this.pend >= 0.12) { this.active = want; this.pend = 0; } }
+    else this.pend = 0;
     if (this.active !== was) this.sim.emit({ type: this.active ? 'plateOn' : 'plateOff', x: this.x, y: this.y, id: this.id });
     this.sim.addSignalSource(this.signal, this.active);
   }
