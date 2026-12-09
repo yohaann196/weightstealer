@@ -1,0 +1,29 @@
+{
+  "name": "weightstealer",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/run-levels.mjs",
+    "build": "node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yohaann196/weightstealer.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/yohaann196/weightstealer/issues"
+  },
+  "homepage": "https://github.com/yohaann196/weightstealer#readme",
+  "dependencies": {
+    "planck": "^1.4.2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "type": "module"
+}
