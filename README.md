@@ -39,6 +39,12 @@ Five chapters, 20 levels, plus a hidden plumb bob in every level:
 4. **The Unmoored Heights** – inverted, weightless and pulsing gravity; the Mountain's Heart.
 5. **The Extraction Spire** – intake vents, the Chairman's scale, and the Great Extractor.
 
+Each chapter opens with an in-engine cutscene, and the game ends with an
+epilogue. The cutscenes are staged with the real simulation: the sets are built
+from level maps, Wren is driven by scripted input, and Tamsin and Chairman Kell
+appear as puppets (`src/cutscene/`, scripts in `src/data/cutscenes.js`). Hold
+any key to skip one; replay them from the Chapters screen.
+
 Progress, plumb bobs and settings save in the browser.
 
 ## Development
@@ -49,7 +55,7 @@ npm run build   # dist/game.js and the single-file dist/thief-of-weight.html
 npm test        # a headless bot completes every level with the real simulation
 ```
 
-Other checks: `node tests/mechanics.mjs`, `node tests/smoke.mjs`, and the
+Other checks: `node tests/mechanics.mjs`, `node tests/smoke.mjs`, `node tests/cutscenes.mjs`, and the
 browser scripts in `tests/*.cjs` (screenshots, menu and boss-flow runs).
 
 Built with three.js (rendering), planck.js (physics) and esbuild. Music by

@@ -404,7 +404,7 @@ export class GameRenderer {
   updateReticle(sim, dt) {
     const t = sim.target;
     const r = this.reticle;
-    if (!t || !t.alive || sim.state !== 'play') { r.visible = false; return; }
+    if (!t || !t.alive || sim.state !== 'play' || this.cinematic) { r.visible = false; return; }
     r.visible = true;
     const b = t.bounds();
     const st = sim.targetStatus;
@@ -451,6 +451,7 @@ export class GameRenderer {
     let cx = this.cam.x, cy = this.cam.y;
     if (W > halfW * 2 - 1) cx = Math.max(halfW - 0.5, Math.min(W - halfW + 0.5, cx)); else cx = W / 2;
     if (H > halfH * 2 - 2) cy = Math.max(halfH - 1.5, Math.min(H - halfH + 2.5, cy)); else cy = H / 2;
+    if (this.camOverride) { cx = this.camOverride.x; cy = this.camOverride.y; this.camDist = this.camOverride.dist; this.cam.x = cx; this.cam.y = cy; }
     const s = this.shake;
     const sx = (Math.random() - 0.5) * s * 0.5, sy = (Math.random() - 0.5) * s * 0.5;
     this.shake = Math.max(0, this.shake - dt * 2.2);

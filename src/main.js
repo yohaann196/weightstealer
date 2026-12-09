@@ -6,7 +6,9 @@ import { UI } from './ui/ui.js';
 import { LevelSim, EMPTY_INPUT } from './sim/sim.js';
 import { DT } from './sim/constants.js';
 import { LEVELS, levelIndex } from './data/levels.js';
-import { CHAPTERS, ENDING } from './data/story.js';
+import { CHAPTERS } from './data/story.js';
+import { Cutscene } from './cutscene/cutscene.js';
+import { CUTSCENES, CHAPTER_CUTSCENE } from './data/cutscenes.js';
 
 const SAVE_KEY = 'thief-of-weight-save-v1';
 const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.8, quality: 'high', shake: true, labels: 'near', showKeys: true };
@@ -103,14 +105,22 @@ class Game {
         return `<button class="btn lvbtn ${locked ? 'locked' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
           <span class="id">${l.id}${hasBob ? `<span class="bobm ${d && d.bob ? 'got' : ''}">◆</span>` : ''}</span>${locked ? '— locked —' : l.name}</button>`;
       }).join('');
-      return `<div class="chapter"><div><div class="cn">Chapter ${c.n}</div><div class="ct">${c.title}</div></div><div class="lv">${btns}</div></div>`;
-    }).join('');
+      const first = LEVELS.findIndex((l) => l.chapter === c.n);
+      const seen = first <= this.save.reached;
+      return `<div class="chapter"><div><div class="cn">Chapter ${c.n}</div><div class="ct">${c.title}</div>
+        ${seen ? `<button class="btn small watch" data-cs="${CHAPTER_CUTSCENE[c.n]}">▶ Watch opening</button>` : ''}</div><div class="lv">${btns}</div></div>`;
+    }).join('') + (this.save.finished ? `<div class="chapter"><div><div class="cn">Epilogue</div><div class="ct">Something Heavy</div>
+        <button class="btn small watch" data-cs="ending">▶ Watch ending</button></div><div class="lv"></div></div>` : '');
     const total = LEVELS.filter((l) => l.map.some((r) => r.includes('*'))).length;
     const got = Object.values(this.save.done).filter((d) => d.bob).length;
     const el = this.ui.screen(`<div class="panel"><h2>Chapters</h2>
       <div style="text-align:center;color:var(--ink-dim);font-size:13px;margin:-8px 0 10px">Plumb bobs found: <b style="color:#ffc84a">${got} / ${total}</b></div>
       ${rows}<div style="text-align:center;margin-top:18px"><button class="btn small" id="bBack">Back</button></div></div>`, 'chapters');
     el.querySelectorAll('.lvbtn').forEach((b) => b.addEventListener('click', () => { this.audio.play('uiSelect'); this.startLevel(+b.dataset.i, { skipIntro: true }); }));
+    el.querySelectorAll('.watch').forEach((b) => b.addEventListener('click', () => {
+      this.audio.play('uiSelect');
+      this.playCutscene(b.dataset.cs, () => { this.backgroundLevel(); this.audio.playSong('title'); this.state = 'title'; this.showChapters(); });
+    }));
     this.ui.bind(el, { '#bBack': () => this.showTitle() });
     this.backAction = () => this.showTitle();
   }
@@ -183,52 +193,38 @@ class Game {
     this.backAction = () => this.showTitle();
   }
 
-  showStory(chapter, paragraphs, heading, cb) {
-    this.state = 'story';
-    this.ui.showHud(false);
-    this.ui.clearDialog();
-    this.audio.play('chapter');
-    const el = this.ui.screen(`<div class="chap">${heading}</div><div class="title">${chapter.title}</div><div class="body"></div><div class="hint">Click or press any key</div>`, 'story', '');
-    const body = el.querySelector('.body');
-    let pi = 0;
-    let typing = null;
-    const showPara = () => {
-      if (pi >= paragraphs.length) { this.storyAdvance = null; cb(); return; }
-      const p = document.createElement('p');
-      body.appendChild(p);
-      const text = paragraphs[pi++];
-      const plain = text.replace(/<[^>]+>/g, '');
-      let n = 0;
-      clearInterval(typing);
-      typing = setInterval(() => {
-        n += 2;
-        if (n >= plain.length) { clearInterval(typing); typing = null; p.innerHTML = text; return; }
-        p.textContent = plain.slice(0, n);
-        if (n % 4 === 0) this.audio.play('type');
-      }, 16);
-      p._full = text;
-      while (body.children.length > 4) body.removeChild(body.firstChild);
-    };
-    this.storyAdvance = () => {
-      if (typing) { clearInterval(typing); typing = null; body.lastChild.innerHTML = body.lastChild._full; return; }
-      showPara();
-    };
-    el.addEventListener('click', () => this.storyAdvance && this.storyAdvance());
-    setTimeout(showPara, 900);
+  playCutscene(name, cb) {
+    const script = CUTSCENES[name];
+    if (!script) { cb(); return; }
+    this.ui.fade(true);
+    this.state = 'transition-cs';
+    setTimeout(() => {
+      this.ui.hideScreens();
+      this.ui.showHud(false);
+      this.ui.clearDialog();
+      this.ui.clearLabels();
+      document.getElementById('app').classList.remove('playing');
+      this.audio.setMuffled(false);
+      this.input.clearAll();
+      this.state = 'cutscene';
+      this.cutscene = new Cutscene(script, { renderer: this.renderer, audio: this.audio, input: this.input, root: document.getElementById('app') }, () => {
+        const cs = this.cutscene;
+        this.cutscene = null;
+        this.sim = cs.sim;
+        this.state = 'transition';
+        cb();
+      });
+      this.cutscene.start();
+      this.ui.fade(false);
+    }, 450);
   }
 
   startLevel(i, opts = {}) {
     const def = LEVELS[i];
     const ch = this.chapterOf(def);
     const firstOfChapter = LEVELS.findIndex((l) => l.chapter === def.chapter) === i;
-    if (firstOfChapter && !opts.skipIntro && !opts.fromIntro) {
-      this.ui.fade(true);
-      setTimeout(() => {
-        this.ui.fade(false);
-        this.audio.playSong(ch.music);
-        this.audio.setMuffled(true);
-        this.showStory(ch, ch.intro, `Chapter ${ch.n}`, () => { this.audio.setMuffled(false); this.startLevel(i, { fromIntro: true }); });
-      }, 450);
+    if (firstOfChapter && !opts.skipIntro && !opts.fromIntro && CHAPTER_CUTSCENE[ch.n]) {
+      this.playCutscene(CHAPTER_CUTSCENE[ch.n], () => this.startLevel(i, { fromIntro: true }));
       return;
     }
     this.levelDeaths = 0;
@@ -300,8 +296,6 @@ class Game {
     this.persist();
     document.getElementById('app').classList.remove('playing');
     const next = this.levelIdx + 1;
-    const ch = this.chapterOf(def);
-    const lastOfChapter = next >= LEVELS.length || LEVELS[next].chapter !== def.chapter;
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     const hasBob = def.map.some((r) => r.includes('*'));
     this.state = 'complete';
@@ -316,9 +310,7 @@ class Game {
       <button class="btn" id="bAgain">Replay level</button><button class="btn" id="bTitle">Title screen</button></div></div>`, 'complete');
     const goNext = () => {
       if (next >= LEVELS.length) return this.finale();
-      if (lastOfChapter && ch.outro && ch.outro.length) {
-        this.showStory(ch, ch.outro, `End of chapter ${ch.n}`, () => this.startLevel(next));
-      } else this.startLevel(next);
+      this.startLevel(next);
     };
     this.ui.bind(el, {
       '#bNext': goNext,
@@ -328,10 +320,7 @@ class Game {
     this.backAction = goNext;
   }
   finale() {
-    const ch = CHAPTERS[4];
-    this.audio.playSong('ending');
-    this.showStory({ title: 'Something Heavy' }, ENDING, 'Epilogue', () => this.showCredits(true));
-    void ch;
+    this.playCutscene('ending', () => this.showCredits(true));
   }
 
   // ------------------------------------------------------------------ input
@@ -341,8 +330,6 @@ class Game {
         if (code === 'Escape' || code === 'KeyP') this.pause();
         else if (code === 'KeyR') this.restartLevel();
         else if (code === 'Enter') this.ui.skipLine();
-      } else if (this.state === 'story') {
-        if (this.storyAdvance && !['Tab'].includes(code)) this.storyAdvance();
       } else if (this.state === 'paused' || this.state === 'complete' || this.state === 'title' || this.state === 'credits') {
         if (code === 'Escape' && this.backAction && this.state !== 'title') this.backAction();
         if (code === 'ArrowDown') this.ui.moveFocus(1);
@@ -352,8 +339,8 @@ class Game {
       if (this.state === 'play') {
         if (code === 'start') this.pause();
         else if (code === 'select') this.restartLevel();
-      } else if (this.state === 'story') {
-        if (code === 'confirm' && this.storyAdvance) this.storyAdvance();
+      } else if (this.state === 'cutscene' || this.state === 'transition-cs') {
+        // held buttons skip; handled by the cutscene
       } else {
         if (code === 'down') this.ui.moveFocus(1);
         if (code === 'up') this.ui.moveFocus(-1);
@@ -371,6 +358,8 @@ class Game {
     if (!(dt > 0)) dt = 0;
     dt = Math.min(dt, 0.1);
     this.input.pollGamepad();
+    if (this.state === 'cutscene' && this.cutscene) { this.cutscene.update(dt); return; }
+    if (this.state === 'transition-cs') return;
     const sim = this.sim;
     if (!sim) return;
     let events = [];
@@ -401,11 +390,11 @@ class Game {
       if (e.type === 'drain' && this.state === 'play') this.ui.toast('A leech drone is draining your heft!');
     }
     if (this.state === 'title') events = events.filter((e) => !['message', 'fail'].includes(e.type));
-    const alpha = this.state === 'paused' || this.state === 'story' || this.state === 'credits' ? 1 : this.acc / DT;
-    const rdt = this.state === 'paused' || this.state === 'story' ? 0 : dt;
+    const alpha = this.state === 'paused' || this.state === 'credits' ? 1 : this.acc / DT;
+    const rdt = this.state === 'paused' ? 0 : dt;
     this.renderer.frame(sim, alpha, rdt, events);
     if (!this.settings.shake) this.renderer.shake = 0;
-    if (this.state !== 'title' && this.state !== 'story' && this.state !== 'credits') this.audio.handleEvents(events);
+    if (this.state !== 'title' && this.state !== 'credits') this.audio.handleEvents(events);
     // footsteps from the thief's stride
     const pl = sim.player;
     if (this.state === 'play' && pl && pl.alive && pl.grounded && pl.body && !pl.swimming) {

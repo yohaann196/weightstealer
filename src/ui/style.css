@@ -112,6 +112,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #08060c; col
 .chapter:last-child { border-bottom: none; }
 .chapter .cn { font: 11px var(--sans); letter-spacing: 3px; color: var(--amber); text-transform: uppercase; }
 .chapter .ct { font: 600 20px var(--serif); }
+.chapter .watch { margin-top: 8px; font-size: 10px; padding: 5px 10px; letter-spacing: 2px; }
 .chapter .lv { display: flex; flex-wrap: wrap; gap: 8px; }
 .lvbtn { width: 150px; text-align: left; padding: 9px 12px; font: 600 13px var(--sans); letter-spacing: 0.5px; text-transform: none; }
 .lvbtn .id { color: var(--amber); font-size: 11px; display: block; letter-spacing: 1px; }
@@ -152,3 +153,56 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #08060c; col
 #fade.on { opacity: 1; }
 #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #08060c; font: italic 22px var(--serif); color: var(--amber); letter-spacing: 3px; z-index: 50; }
 #rotate { display: none; }
+
+/* ---------- cutscenes ---------- */
+#cutscene { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+#cutscene .cs-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform 0.9s cubic-bezier(.2,.7,.2,1); }
+#cutscene .cs-bar.top { top: 0; transform: translateY(-100%); }
+#cutscene .cs-bar.bot { bottom: 0; transform: translateY(100%); }
+#cutscene.on .cs-bar { transform: none; }
+#cutscene .cs-fade { position: absolute; inset: 0; background: #000; opacity: 1; }
+#cutscene .cs-narr {
+  position: absolute; left: 50%; bottom: 13.5vh; transform: translateX(-50%); width: min(860px, 86vw);
+  text-align: center; font: italic 23px/1.55 var(--serif); color: #f1e6d2; text-shadow: 0 2px 6px #000, 0 0 18px rgba(0,0,0,.8);
+  opacity: 0; transition: opacity .6s; z-index: 2;
+}
+#cutscene .cs-narr.show { opacity: 1; }
+#cutscene .cs-narr em { color: var(--amber); font-style: italic; }
+#cutscene .cs-bubble {
+  position: absolute; left: 0; top: 0; max-width: min(420px, 70vw); padding: 10px 15px 12px;
+  background: rgba(14, 10, 18, 0.9); border: 1.5px solid rgba(255, 220, 170, 0.35); border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.55); z-index: 3;
+}
+#cutscene .cs-bubble::after {
+  content: ''; position: absolute; left: var(--tail, 30px); bottom: -9px; width: 14px; height: 14px; margin-left: -7px;
+  background: rgba(14, 10, 18, 0.95); border-right: 1.5px solid rgba(255, 220, 170, 0.35); border-bottom: 1.5px solid rgba(255, 220, 170, 0.35);
+  transform: rotate(45deg);
+}
+#cutscene .who { font: 700 11px var(--sans); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 4px; }
+#cutscene .txt { font: 19px/1.45 var(--serif); color: #f4ead8; min-height: 1.45em; }
+#cutscene .txt em { color: var(--amber); font-style: italic; }
+#cutscene .pop { animation: cspop .28s cubic-bezier(.2,1.6,.4,1); }
+@keyframes cspop { from { opacity: 0; scale: .85; } to { opacity: 1; scale: 1; } }
+#cutscene .cs-radio {
+  position: absolute; left: 50%; bottom: 13vh; transform: translateX(-50%); width: min(640px, 84vw);
+  padding: 10px 18px 12px 52px; background: rgba(10, 14, 16, 0.86); border: 1px solid rgba(127, 224, 200, 0.35);
+  border-radius: 6px; z-index: 3;
+}
+#cutscene .cs-radio::before {
+  content: ''; position: absolute; left: 18px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%;
+  border: 2px solid currentColor; color: #7fe0c8; box-shadow: 0 0 0 4px rgba(127,224,200,.15); animation: csping 1.2s infinite;
+}
+#cutscene .cs-radio.pa { border-color: rgba(255, 106, 90, 0.5); background: rgba(24, 8, 8, 0.86); }
+#cutscene .cs-radio.pa::before { color: #ff6a5a; }
+#cutscene .cs-radio.pa .txt { font-family: var(--sans); font-size: 16px; letter-spacing: .5px; text-transform: uppercase; color: #ffd8d0; }
+@keyframes csping { 50% { box-shadow: 0 0 0 9px rgba(127,224,200,0); } }
+#cutscene .cs-title { position: absolute; left: 0; right: 0; top: 15vh; height: 30vh; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 4; text-align: center; }
+#cutscene .cs-title.show { animation: cstitle var(--dur, 4s) ease forwards; }
+#cutscene .cs-title .k { font: 13px var(--sans); letter-spacing: 9px; color: var(--amber); text-transform: uppercase; margin-bottom: 12px; }
+#cutscene .cs-title .t { font: 600 clamp(38px, 6vw, 68px) var(--serif); color: #fff3e0; text-shadow: 0 4px 30px rgba(0,0,0,.9), 0 0 60px rgba(255,179,71,.25); }
+#cutscene .cs-title .s { font: italic 18px var(--serif); color: var(--ink-dim); margin-top: 10px; }
+@keyframes cstitle { 0% { opacity: 0; letter-spacing: 2px; } 18% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+#cutscene .cs-skip { position: absolute; right: 28px; bottom: calc(11vh + 14px); font: 11px var(--sans); letter-spacing: 3px; text-transform: uppercase; color: var(--ink-dim); opacity: 0; transition: opacity .4s; z-index: 5; }
+#cutscene .cs-skip.show { opacity: 1; }
+#cutscene .cs-skip .bar { height: 2px; background: rgba(255,255,255,.15); margin-top: 6px; }
+#cutscene .cs-skip .bar div { height: 100%; width: 0; background: var(--amber); }
