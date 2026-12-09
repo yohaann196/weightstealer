@@ -149,7 +149,7 @@ export class UI {
           const col = hex(signalColor(e.signal));
           const rd = e.reading;
           const txt = `<span style="color:${col}">${e.exact ? '=' : '≥'}${e.need}</span>${rd > 0 && !e.active ? `<span style="opacity:.6;font-weight:500">&nbsp;(${rd})</span>` : ''}${e.active ? ' ✓' : ''}`;
-          show(e, e.x, e.y + 0.45, 'plate' + (e.active ? ' on' : ''), txt, (el) => { el.style.borderColor = col; });
+          show(e, e.x, e.y + (e.ceiling ? -0.45 : 0.45), 'plate' + (e.active ? ' on' : ''), txt, (el) => { el.style.borderColor = col; });
         } else if (e.type === 'fragile') {
           if (!near(e, 14)) continue;
           show(e, e.x, e.y + e.hh + 0.2, 'fragile', `${e.reinforced ? '⛨' : '⚠'} holds ${e.strength}`);

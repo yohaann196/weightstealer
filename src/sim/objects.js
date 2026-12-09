@@ -90,6 +90,7 @@ export class Plate extends Entity {
     this.x = x; this.y = y;
     this.need = opts.need != null ? opts.need : 3;
     this.exact = !!opts.exact;
+    this.ceiling = !!opts.ceiling;
     this.signal = opts.signal || 'A';
     this.load = 0; this.raw = 0; this.acc = 0;
     this.active = false;

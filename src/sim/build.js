@@ -60,6 +60,9 @@ export function buildLevel(sim, def, opts) {
   sim.terrainBody = makeBody(world, { type: 'static', x: 0, y: 0, userData: { type: 'terrain' } });
   // Plates (digits) and vents (V) sit in the floor row, flush with the floor.
   const isInset = (k) => (k >= '1' && k <= '9') || k === 'V';
+  // a plate with rock above and open air below faces downwards (for inverted gravity)
+  const solidCh = (r, c) => r < 0 || r >= H || c < 0 || c >= W || !!TILE_MATERIAL[grid[r][c]];
+  const isCeilingInset = (r, c) => solidCh(r - 1, c) && !solidCh(r + 1, c) && grid[r][c] !== 'V';
   for (let r = 0; r < H; r++) {
     for (let c = 0; c < W; c++) {
       if (!isInset(grid[r][c])) continue;
@@ -68,8 +71,9 @@ export function buildLevel(sim, def, opts) {
       while (c + len < W && grid[r][c + len] === grid[r][c]) len++;
       const top = H - r;
       const fill = grid[r][c] === 'V' ? 0.2 : 0.18;
+      const ceil = isCeilingInset(r, c);
       addFixture(sim.terrainBody,
-        boxShape(len / 2, (1 - fill) / 2, { x: c + len / 2, y: top - 1 + (1 - fill) / 2 }), { cat: CAT.TERRAIN, friction: 0.7, userData: { mat: 1 } });
+        boxShape(len / 2, (1 - fill) / 2, { x: c + len / 2, y: ceil ? top - (1 - fill) / 2 : top - 1 + (1 - fill) / 2 }), { cat: CAT.TERRAIN, friction: 0.7, userData: { mat: 1 } });
     }
   }
   sim.insetTiles = [];
@@ -163,7 +167,8 @@ export function buildLevel(sim, def, opts) {
             for (let i = 0; i < w; i++) visited[r][c + i] = true;
             const o = take(k);
             const defSig = 'ABDEFGIJK'[k.charCodeAt(0) - 49];
-            add(new Plate(sim, c + w / 2, H - r - 0.09, w, Object.assign({ signal: defSig }, o)));
+            const ceil = o.ceiling != null ? o.ceiling : isCeilingInset(r, c);
+            add(new Plate(sim, c + w / 2, ceil ? H - r - 1 + 0.09 : H - r - 0.09, w, Object.assign({ signal: defSig, ceiling: ceil }, o)));
           } else if (DOOR_LETTERS.includes(k)) {
             const { w, h } = rectRun(c, r, k);
             const o = Object.assign({ signal: k }, take(k));

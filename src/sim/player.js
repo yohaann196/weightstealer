@@ -71,6 +71,20 @@ export class Player extends Entity {
 
     const v = b.getLinearVelocity();
     const m = b.getMass();
+    if (f === 0 && this.w > 0) {
+      // Weightless water-like drifting: steer in any direction, slower when heavy.
+      const ay = controllable ? ((input.up || input.jumpHeld) ? 1 : 0) - (input.down ? 1 : 0) : 0;
+      const sp = 5.6 / (1 + this.w * 0.17);
+      const acc = 16 / (1 + this.w * 0.08);
+      const fx = m * clamp((ax * sp - v.x) / dt, -acc, acc) * (ax ? 1 : 0.35);
+      const fy = m * clamp((ay * sp - v.y) / dt, -acc, acc) * (ay ? 1 : 0.35);
+      b.applyForceToCenter(Vec2(fx, fy), true);
+      if (ax) this.facing = ax;
+      this.swimming = true;
+      this.vPrevY = v.y;
+      return;
+    }
+    this.swimming = false;
     const gvx = this.grounded && this.ground ? this.ground.vx : 0;
     let maxSpeed = playerSpeed(this.w);
     // pushing things is slow, careful work

@@ -113,6 +113,15 @@ export function runBot(def, script, opts = {}) {
         }
         break;
       }
+      case 'swim': { // ['swim', x, y, tol] steer through weightless space
+        const tol = c || 0.4; let t = 0;
+        while (Math.hypot(p().x - a, p().y - b) > tol) {
+          const dx = a - p().x, dy = b - p().y;
+          tick(mk({ right: dx > 0.15, left: dx < -0.15, up: dy > 0.15, down: dy < -0.15 }));
+          if (++t > 25 / DT) throw new Error(`swim to ${a},${b} stuck at ${p().x.toFixed(2)},${p().y.toFixed(2)}`);
+        }
+        break;
+      }
       case 'hold': { const n = Math.round(b / DT); for (let i = 0; i < n; i++) tick(mk(a)); break; }
       case 'until': {
         let t = 0; const lim = (b || 10) / DT; const patch = c || {};

@@ -161,4 +161,18 @@ export const SOLUTIONS = {
     ['until', (s) => s.signal('E'), 12],
     ['walk', 11], ['exit'],
   ],
+  '4-1': [
+    ['walk', 10.5], ['until', (s) => s.player.grounded && s.player.y > 16, 5],
+    ['walk', 11.5], ['lighten', 2], ['jump', 0, 0.8], ['heavy', 2],
+    ['walk', 15.5, 0.4], ['until', (s) => s.player.grounded && s.player.y < 14, 5],
+    ['walk', 23], ['siphon', { near: [24, 11] }, 6], ['jumpTo', 26],
+    ['walk', 27.4], ['hold', { right: true }, 0.12], ['until', (s) => s.player.grounded && s.player.y > 18, 5],
+    ['push', 33.2], ['infuse', { near: [33, 3], type: 'crate' }, 5],
+    ['until', (s) => s.signal('A'), 4],
+    ['jumpTo', 36.2, 0.6, 0.1], ['walk', 37.5, 0.4], ['until', (s) => s.player.grounded && s.player.y < 14, 5],
+    ['walk', 44.3], ['jumpTo', 46.6], ['siphon', { near: [45, 11] }, 6], ['heavy', 5],
+    ['walk', 49.5], ['until', (s) => s.player.grounded && s.player.y > 20, 6],
+    ['lighten', 5], ['walk', 53.5, 0.4], ['until', (s) => s.player.grounded && s.player.y < 20, 5],
+    ['exit'],
+  ],
 };

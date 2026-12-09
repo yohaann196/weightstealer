@@ -393,6 +393,7 @@ class PlateView {
     this.light = new THREE.PointLight(this.col, 0, 3, 2);
     this.light.position.set(0, 0.4, 0.8);
     this.root.add(this.light);
+    if (e.ceiling) this.root.rotation.z = Math.PI;
     ctx.scene.add(this.root);
   }
   update(e, alpha, dt) {

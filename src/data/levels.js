@@ -2,8 +2,9 @@ import { CHAPTERS } from './story.js';
 import ch1 from './levels/ch1.js';
 import ch2 from './levels/ch2.js';
 import ch3 from './levels/ch3.js';
+import ch4 from './levels/ch4.js';
 
-const byChapter = [ch1, ch2, ch3];
+const byChapter = [ch1, ch2, ch3, ch4];
 export const LEVELS = [];
 byChapter.forEach((list, i) => {
   for (const l of list) {
