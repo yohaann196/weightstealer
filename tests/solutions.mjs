@@ -194,4 +194,15 @@ export const SOLUTIONS = {
     ['until', (s) => s.zones[1].on === false, 6], ['jumpTo', 33], ['walk', 39.3],
     ['until', (s) => s.find('door')[0].open > 0.95, 8], ['exit'],
   ],
+  '4-4': [
+    ['lighten', 2], ['walk', 12.5], ['jumpTo', 17.5, 0.6, 0.15], ['expect', (s) => s.collected, 'bob'],
+    ['walk', 6.2], ['siphon', { near: [3, 6] }, 18], ['heavy', 10], ['siphon', { near: [3, 6] }, 10],
+    ['walk', 25.5], ['until', (s) => s.player.grounded && s.player.y < 15, 5], ['walk', 14.2],
+    ['infuse', { near: [9, 17], type: 'pebble' }, 20], ['lighten', 10], ['infuse', { near: [9, 17], type: 'pebble' }, 8],
+    ['until', (s) => !s.find('fragile').some((f) => f.alive), 3],
+    ['jumpTo', 10.5], ['until', (s) => s.player.grounded && s.player.y < 4, 5],
+    ['siphon', { near: [10, 29], type: 'pebble' }, 11],
+    ['walk', 26.3], ['jumpTo', 31.5], ['walk', 33.5], ['infuse', { near: [36, 29], type: 'crate' }, 11],
+    ['until', (s) => s.signal('B'), 3], ['until', (s) => s.find('door')[0].open > 0.95, 4], ['exit'],
+  ],
 };
