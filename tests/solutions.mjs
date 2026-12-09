@@ -13,6 +13,22 @@ function nearest(type, filter) {
   };
 }
 
+// Boss helper: wait for leeches to close in, make each too heavy to fly, then
+// siphon back the scrap they leave.
+function swatLeeches(n) {
+  const out = [];
+  const close = (s) => s.find('drone').some((d) => Math.hypot(d.x - s.player.x, d.y - s.player.y) < 7.5 && s.losClear(s.player.x, s.player.y, d.x, d.y, [s.player.body, d.body], true, false));
+  for (let i = 0; i < n; i++) {
+    out.push(['until', (s) => !s.find('drone').length || close(s), 3]);
+    out.push(['until', (s) => { if (!s.find('drone').length) return true; const d = nearest('drone')(s); return d.w > d.lift; }, 6,
+      (s) => { const d = nearest('drone')(s); return d ? { aimMode: 'point', aimX: d.x, aimY: d.y, infuseHeld: true, infusePressed: s.frame % 25 === 0 } : {}; }]);
+    out.push(['wait', 1.0]);
+  }
+  out.push(['until', (s) => !s.find('prop', (e) => e.kind === 'scrap' && e.w > 0 && Math.hypot(e.x - s.player.x, e.y - s.player.y) < 8).length, 10,
+    (s) => { const sc = nearest('prop', (e) => e.kind === 'scrap' && e.w > 0)(s); return sc ? { aimMode: 'point', aimX: sc.x, aimY: sc.y, siphonHeld: true, siphonPressed: s.frame % 25 === 0 } : {}; }]);
+  return out;
+}
+
 export const SOLUTIONS = {
   '1-1': [
     ['walk', 8.8], ['jumpTo', 11.3], ['walk', 15.5],
@@ -222,5 +238,30 @@ export const SOLUTIONS = {
     ['lighten', 2], ['jump', 0, 0.6], ['expect', (s) => s.collected, 'bob'], ['heavy', 2],
     ['jumpTo', 37, 0.5], ['infuse', { near: [31, 14], type: 'crate' }, 5],
     ['until', (s) => s.signal('B'), 6], ['until', (s) => s.find('door')[0].open > 0.95, 4], ['exit'],
+  ],
+  '5-3': [
+    // floor throat: stand on the cracked lid heavy enough to break it
+    ['walk', 41.5], ['heavy', 8], ['until', (s) => !s.find('fragile').length, 4],
+    ['until', (s) => s.player.grounded, 3], ['infuse', { near: [41, 32], type: 'throat' }, 6],
+    ['until', (s) => s.player.grounded && s.player.y < 2.5, 3], ['until', (s) => s.player.w <= 3, 4, (s) => ({ lightenPressed: s.frame % 30 === 0 })],
+    ['jumpTo', 37.5],
+    // left throat: ride the left vent, drift onto the ledge
+    ['walk', 10.5], ['until', (s) => s.player.w <= 1, 3, (s) => ({ lightenPressed: s.frame % 30 === 0 })],
+    ['until', (s) => s.player.grounded && s.player.y > 20 && s.player.x < 9, 14, (s) => ({ left: s.player.y > 27 || s.player.x > 10.8, right: s.player.y <= 27 && s.player.x < 10.2, lightenPressed: s.player.w > 1 && s.frame % 20 === 0 })],
+    ['walk', 5.5], ['infuse', { near: [2, 12], type: 'throat' }, 6],
+    ['until', (s) => s.player.w <= 1, 3, (s) => ({ lightenPressed: s.frame % 30 === 0 })], ['walk', 5.5], ['jump', 0, 0.7], ['expect', (s) => s.collected, 'bob'],
+    // right throat: fall up the violet column, out onto the right ledge
+    ['until', (s) => s.player.x > 37.6 && s.player.grounded, 14, { right: true }], ['until', (s) => s.player.w <= 2, 3, (s) => ({ lightenPressed: s.frame % 30 === 0 })],
+    ['jumpTo', 44.0, 0.6, 0], ['until', (s) => s.player.y > 31.5, 6, (s) => ({ right: s.player.x < 44.3, left: s.player.x > 44.7 })],
+    ['until', (s) => s.player.grounded && s.player.x > 51 && s.player.y > 20, 6, { right: true }],
+    ['infuse', { near: [57, 12], type: 'throat' }, 6],
+    ['until', (s) => s.signal('E'), 2],
+    // refill from the right heftstone, then ride the central intake to the core
+    ['until', (s) => s.player.grounded && s.player.y < 4, 6, (s) => ({ left: s.player.y > 20 && s.player.grounded })], ['walk', 56.5], ['siphon', { near: [58, 30] }, 8],
+    ['walk', 30.5], ['until', (s) => s.player.w <= 1, 4, (s) => ({ lightenPressed: s.frame % 30 === 0 })],
+    ['expect', (s) => s.player.res >= 14, 'enough heft for the core'],
+    ['until', (s) => s.player.y > 21.5, 12, (s) => ({ right: s.player.x < 30.2, left: s.player.x > 30.8, lightenPressed: s.player.w > 1 && s.frame % 20 === 0 })],
+    ['infuse', { near: [30, 8], type: 'throat' }, 14],
+    ['until', (s) => s.state === 'won', 8],
   ],
 };

@@ -141,7 +141,7 @@ export class Drone extends Entity {
     this.drainTimer = 0;
     this.draining = false;
     this.spin = 0;
-    this.t = Math.random() * 10;
+    this.t = ((x * 7.13 + y * 3.71) % 10 + 10) % 10; // deterministic phase from position
     this.body = makeBody(sim.world, { x, y, fixedRotation: true, userData: this });
     addFixture(this.body, circleShape(this.r), { friction: 0.3, cat: CAT.ENEMY, restitution: 0.1 });
     this.noDamping = true;

@@ -125,7 +125,7 @@ export function runBot(def, script, opts = {}) {
       case 'hold': { const n = Math.round(b / DT); for (let i = 0; i < n; i++) tick(mk(a)); break; }
       case 'until': {
         let t = 0; const lim = (b || 10) / DT; const patch = c || {};
-        while (!a(sim)) { tick(mk(patch)); if (++t > lim) throw new Error('until timed out: ' + a.toString()); }
+        while (!a(sim)) { tick(mk(typeof patch === 'function' ? patch(sim) : patch)); if (++t > lim) throw new Error('until timed out: ' + a.toString()); }
         break;
       }
       case 'expect': if (!a(sim)) throw new Error('expectation failed: ' + (b || a.toString())); break;

@@ -3,6 +3,7 @@ import { makeBody, addFixture, boxShape } from './physics.js';
 import { Player } from './player.js';
 import { Prop, Well, Plate, Door, Fragile, Beam, PulleyLift, Platform, Vent, Zone, Exit, Collectible, Turret } from './objects.js';
 import { Warden, Drone } from './enemies.js';
+import { Throat, Extractor } from './boss.js';
 
 export const TILE_MATERIAL = { '#': 1, '=': 2, 'g': 3 };
 const DOOR_LETTERS = 'ABDEFGIJKLNQUY';
@@ -196,6 +197,15 @@ export function buildLevel(sim, def, opts) {
   }
   for (const p of def.platforms || []) {
     add(new Platform(sim, Object.assign({}, p, { path: p.path.map(([c, r]) => ({ x: gx(c), y: gy(r) - (p.height || 0.4) / 2 })) })));
+  }
+  if (def.boss) {
+    const B = def.boss;
+    for (const t of B.throats) add(new Throat(sim, gx(t.at[0]), gy(t.at[1]), { need: t.need }));
+    if (B.core) add(new Throat(sim, gx(B.core.at[0]), gy(B.core.at[1]), { need: B.core.need, core: true }));
+    add(new Extractor(sim, Object.assign({}, B, {
+      x: gx(B.at[0]), y: gy(B.at[1]),
+      emitters: B.emitters.map(([c, r]) => ({ x: gx(c), y: gy(r) })),
+    })));
   }
   for (const z of def.zones || []) {
     const [c, r, w, h] = z.rect;
