@@ -205,4 +205,22 @@ export const SOLUTIONS = {
     ['walk', 26.3], ['jumpTo', 31.5], ['walk', 33.5], ['infuse', { near: [36, 29], type: 'crate' }, 11],
     ['until', (s) => s.signal('B'), 3], ['until', (s) => s.find('door')[0].open > 0.95, 4], ['exit'],
   ],
+  '5-1': [
+    ['walk', 2.6], ['siphon', { near: [1, 27] }, 16], ['lighten', 2],
+    ['walk', 10.5], ['until', (s) => s.player.y > 23.5, 6],
+    ['until', (s) => s.player.grounded && s.player.x > 12.5, 4, { right: true }],
+    ['walk', 17.2], ['until', (s) => s.player.x > 32.6 && s.player.grounded, 8, { right: true }],
+    ['walk', 42.2], ['push', 46.0], ['until', (s) => s.find('prop')[0].y < 20.6, 3],
+    ['infuse', { near: [46, 9], type: 'crate' }, 15],
+    ['until', (s) => s.find('door')[0].open > 0.95, 4], ['jumpTo', 49.5], ['exit'],
+  ],
+  '5-2': [
+    ['walk', 2.6], ['siphon', { near: [1, 22] }, 8],
+    ['walk', 28.4], ['jumpTo', 32.6, 0.4],
+    ['siphon', { near: [32, 21], type: 'crate' }, 6],
+    ['until', (s) => s.player.y > 12 && s.find('beam')[0].state === 'left', 6],
+    ['lighten', 2], ['jump', 0, 0.6], ['expect', (s) => s.collected, 'bob'], ['heavy', 2],
+    ['jumpTo', 37, 0.5], ['infuse', { near: [31, 14], type: 'crate' }, 5],
+    ['until', (s) => s.signal('B'), 6], ['until', (s) => s.find('door')[0].open > 0.95, 4], ['exit'],
+  ],
 };

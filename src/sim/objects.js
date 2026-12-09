@@ -301,7 +301,8 @@ export class Beam extends Entity {
     }
     // self-righting, scaled so one unit of imbalance always tips it clearly
     const k = G * (this.arm * 0.45 / this.limit + 0.9 * load + 1.5);
-    const inertia = load * this.arm * this.arm + 5 * this.arm * this.arm + b.getInertia();
+    let inertia = b.getInertia();
+    for (const pan of this.pans) inertia += (pan.load + pan.body.getMass()) * pan.arm * pan.arm;
     const c = 1.6 * Math.sqrt(k * inertia);
     b.applyTorque(-k * b.getAngle() - c * b.getAngularVelocity(), true);
   }
