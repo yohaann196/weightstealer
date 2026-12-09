@@ -175,4 +175,12 @@ export const SOLUTIONS = {
     ['lighten', 5], ['walk', 53.5, 0.4], ['until', (s) => s.player.grounded && s.player.y < 20, 5],
     ['exit'],
   ],
+  '4-2': [
+    ['walk', 7.2], ['push', 12.4], ['hold', { right: true }, 0.3],
+    ['swim', 28.5, 23.4, 0.5], ['swim', 42, 15, 0.6],
+    ['until', (s) => { const c = s.find('prop')[0]; return c.x > 45.2 && Math.abs(c.body.getLinearVelocity().x) < 0.05; }, 20],
+    ['swim', 45, 11.2, 0.4], ['hold', { right: true }, 0.4], ['until', (s) => s.player.grounded, 4],
+    ['walk', 50], ['siphon', { near: [51, 18] }, 5], ['infuse', { near: [45, 18], type: 'crate' }, 5],
+    ['until', (s) => s.signal('A'), 4], ['jumpTo', 53], ['exit'],
+  ],
 };
