@@ -17,6 +17,7 @@ export class LevelSim {
     this.world = createWorld(G);
     this.entities = [];
     this.spawnQueue = [];
+    this.timers = [];
     this.events = [];
     this.nextId = 1;
     this.time = 0;
@@ -36,6 +37,7 @@ export class LevelSim {
     this.transferCd = 0; this.selfCd = 0;
     this.stats = { transfers: 0, moved: 0 };
     this.capacity = opts.capacity != null ? opts.capacity : (def.capacity || 6);
+    this.minSelf = def.minSelf != null ? def.minSelf : 1;
     this.world.on('post-solve', (contact, impulse) => {
       const fa = contact.getFixtureA(), fb = contact.getFixtureB();
       const a = fa.getBody().getUserData(), b = fb.getBody().getUserData();
@@ -58,6 +60,14 @@ export class LevelSim {
   drainEvents() { const e = this.events; this.events = []; return e; }
 
   add(e) { this.spawnQueue.push(e); return e; }
+  later(delay, fn) { this.timers.push({ t: this.time + delay, fn }); }
+  runTimers() {
+    if (!this.timers.length) return;
+    const due = this.timers.filter((t) => t.t <= this.time);
+    if (!due.length) return;
+    this.timers = this.timers.filter((t) => t.t > this.time);
+    for (const t of due) t.fn();
+  }
   flushSpawns() {
     if (this.spawnQueue.length) {
       for (const e of this.spawnQueue) this.entities.push(e);
@@ -196,7 +206,7 @@ export class LevelSim {
         this.emit({ type: 'transfer', mode, x: p.x, y: p.y, tx: t.x, ty: t.y, id: t.id, w: t.w });
       }
     } else if (mode === 'lighten') {
-      if (p.w <= 0) fail = 'selfEmpty';
+      if (p.w <= this.minSelf) fail = 'selfEmpty';
       else if (p.res >= this.capacity) fail = 'full';
       if (!fail) { p.setWeight(p.w - 1); p.res++; this.emit({ type: 'transfer', mode, x: p.x, y: p.y, tx: p.x, ty: p.y, id: p.id, w: p.w }); }
     } else if (mode === 'heavy') {
@@ -373,6 +383,7 @@ export class LevelSim {
     this.endSignals();
     this.updateBolts(dt);
     this.checkTriggers();
+    this.runTimers();
     if (this.state !== 'play') this.endTimer += dt;
     if (this.frame % 240 === 0) this.entities = this.entities.filter((e) => e.alive || e.keep);
     this.flushSpawns();

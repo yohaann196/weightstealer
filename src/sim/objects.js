@@ -35,6 +35,10 @@ export class Prop extends Entity {
     if (opts.vx || opts.vy) this.body.setLinearVelocity(Vec2(opts.vx || 0, opts.vy || 0));
     this.applyWeight();
     this.snapPrev();
+    // Lost props come back where they started (the Consortium restocks its
+    // quarries), so a stray siphon can never strand the player.
+    this.home = { x, y, opts: Object.assign({}, opts, { vx: 0, vy: 0 }) };
+    this.respawns = opts.respawn != null ? opts.respawn : kind !== 'scrap';
   }
   preStep() { this.weightPreStep(); }
   postStep() {
@@ -43,6 +47,16 @@ export class Prop extends Entity {
     if (this.y < -6 || this.y > s.height + 12 || this.x < -8 || this.x > s.width + 8) {
       s.emit({ type: 'lost', x: this.x, y: this.y, id: this.id });
       this.destroy();
+      if (this.respawns) {
+        const { x, y, opts } = this.home, kind = this.kind;
+        const tryRespawn = () => {
+          const clear = s.entities.every((e) => !e.alive || !e.mobile || Math.abs(e.x - x) > e.hw + this.hw + 0.1 || Math.abs(e.y - y) > e.hh + this.hh + 0.1);
+          if (!clear) { s.later(0.5, tryRespawn); return; }
+          const pr = s.add(new Prop(s, kind, x, y, opts));
+          s.emit({ type: 'spawn', id: pr.id, respawn: true, x, y });
+        };
+        s.later(1.6, tryRespawn);
+      }
     }
   }
 }

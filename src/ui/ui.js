@@ -10,7 +10,7 @@ const FAIL_TEXT = {
   full: 'Your Tare is full',
   noheft: 'Your Tare is empty',
   max: 'It cannot hold any more',
-  selfEmpty: 'You have no weight left to give',
+  selfEmpty: 'The Tare won\'t take your last ounce — you\'d drift away',
   selfMax: 'You cannot carry any more weight',
   notarget: 'Nothing to aim at',
   range: 'Out of reach',

@@ -137,7 +137,7 @@ export function runBot(def, script, opts = {}) {
   let i = 0;
   try {
     for (; i < script.length; i++) run(script[i]);
-    if (sim.state !== 'won') throw new Error('script ended without winning');
+    if (sim.state !== "won" && !opts.partial) throw new Error("script ended without winning");
   } catch (err) {
     const pl = sim.player;
     err.message = `[${def.id}] step ${i} ${JSON.stringify(script[i] && script[i].map((v) => typeof v === 'function' ? 'fn' : v))}: ${err.message} | player ${pl.x.toFixed(2)},${pl.y.toFixed(2)} w=${pl.w} res=${pl.res} | ${log.slice(-6).join('; ')}`;

@@ -309,6 +309,15 @@ export class GameRenderer {
           for (let i = 0; i < 14; i++) this.debris.spawn({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 7, vy: 2 + Math.random() * 5, size: 0.12 + Math.random() * 0.15, color: 0x4a4a52, life: 2.2 });
           this.addShake(0.4);
           break;
+        case 'spawn':
+          if (e.respawn) {
+            for (let i = 0; i < 30; i++) {
+              const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 0.6;
+              g.spawn({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, tx: e.x, ty: e.y, home: 6, life: 0.5, size: 0.2, endSize: 0.05, color: 0xbfe8ff });
+            }
+            for (let i = 0; i < 10; i++) sm.spawn({ x: e.x + (Math.random() - 0.5), y: e.y + (Math.random() - 0.5), vx: (Math.random() - 0.5), vy: Math.random(), life: 0.9, size: 0.5, endSize: 1.4, color: 0xa0b0c0, alpha: 0.35 });
+          }
+          break;
         case 'drain':
           this.pulse = Math.max(this.pulse, 0.2); this.pulseColor = 0xff3aa0;
           break;

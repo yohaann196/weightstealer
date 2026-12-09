@@ -187,6 +187,7 @@ export class Audio {
       case 'uiMove': this.tone({ f: 700, type: 'triangle', dur: 0.05, vol: 0.05 }); break;
       case 'uiSelect': this.tone({ f: 523, type: 'triangle', dur: 0.08, vol: 0.08 }); this.tone({ f: 784, type: 'triangle', dur: 0.12, vol: 0.07, t: 0.06 }); break;
       case 'zone': if (this.throttle('zone', 0.3)) this.tone({ f: 90, f2: 180, type: 'sawtooth', dur: 0.5, vol: 0.06, filter: 500, q: 8 }); break;
+      case 'respawn': this.tone({ f: 330, f2: 990, type: 'sine', dur: 0.35, vol: 0.07, verb: 0.6 }); this.tone({ f: 1320, type: 'sine', dur: 0.2, vol: 0.03, t: 0.15, verb: 0.7 }); break;
       case 'tooHeavy': if (this.throttle('tooHeavy', 0.4)) this.tone({ f: 90, type: 'sine', dur: 0.2, vol: 0.12 }); break;
       case 'beamTilt': if (this.throttle('beam', 0.4)) { this.tone({ f: 70, type: 'triangle', dur: 0.4, vol: 0.15 }); this.noise({ dur: 0.3, vol: 0.08, f: 400 }); } break;
       case 'quake': this.noise({ dur: 1.6, vol: 0.3, f: 200, f2: 60, verb: 0.5 }); this.tone({ f: 40, type: 'sine', dur: 1.5, vol: 0.35 }); break;
@@ -206,6 +207,7 @@ export class Audio {
         case 'doorOpen': case 'doorClose': this.play('door'); break;
         case 'break': this.play('break', e); break;
         case 'death': this.play('death'); break;
+        case 'spawn': if (e.respawn) this.play('respawn'); break;
         case 'win': this.play('win'); break;
         case 'pickup': this.play('pickup'); break;
         case 'shove': this.play('shove'); break;
@@ -214,7 +216,8 @@ export class Audio {
         case 'drain': this.play('drain'); break;
         case 'enemyDown': this.play('enemyDown'); break;
         case 'zoneOn': this.play('zone'); break;
-        case 'tooHeavy': this.play('tooHeavy'); break;
+        case 'respawn': this.tone({ f: 330, f2: 990, type: 'sine', dur: 0.35, vol: 0.07, verb: 0.6 }); this.tone({ f: 1320, type: 'sine', dur: 0.2, vol: 0.03, t: 0.15, verb: 0.7 }); break;
+      case 'tooHeavy': this.play('tooHeavy'); break;
         case 'beamTilt': this.play('beamTilt'); break;
         case 'gravityQuake': this.play('quake'); break;
       }
