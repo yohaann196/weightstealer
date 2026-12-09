@@ -57,6 +57,8 @@ npm test        # a headless bot completes every level with the real simulation
 
 Other checks: `node tests/mechanics.mjs`, `node tests/smoke.mjs`, `node tests/cutscenes.mjs`, and the
 browser scripts in `tests/*.cjs` (screenshots, menu and boss-flow runs).
+`node tests/jitter.mjs all 8` replays every solution with randomised timing to catch fragile puzzles, and
+`node tests/rig-gallery/run.cjs out.png cells.json` renders character poses side by side.
 
 Built with three.js (rendering), planck.js (physics) and esbuild. Music by
 Kevin MacLeod (CC BY 4.0) and CC0 sound effects from Kenney and OpenGameArt; see
