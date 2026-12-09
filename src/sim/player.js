@@ -120,7 +120,7 @@ export class Player extends Entity {
     this.syncFromBody();
     const v = b.getLinearVelocity();
     // Terminal velocity
-    const cap = this.w === 0 ? 4 : weightFallCap(this.w) * (this.w >= 3 ? 0.85 : 0.9);
+    const cap = this.w === 0 ? 4 : weightFallCap(this.w) * (this.w >= 3 ? 0.72 : 0.9);
     if (this.gs > 0 && v.y < -cap) b.setLinearVelocity(Vec2(v.x, -cap));
     else if (this.gs < 0 && v.y > cap) b.setLinearVelocity(Vec2(v.x, cap));
 

@@ -118,7 +118,7 @@ export class Door extends Entity {
     this.open = 0; // 0 closed .. 1 open
     this.isOpen = false;
     this.body = makeBody(sim.world, { type: 'kinematic', x, y, userData: this });
-    addFixture(this.body, boxShape(hw - 0.02, hh - 0.02), { cat: CAT.TERRAIN, friction: 0.6 });
+    addFixture(this.body, boxShape(hw - 0.02, hh - 0.02), { cat: CAT.TERRAIN, friction: this.vertical ? 0.6 : 0 });
     this.snapPrev();
   }
   offsetFor(o) {
@@ -265,18 +265,19 @@ export class PulleyLift extends Entity {
     this.hw = def.width / 2; this.hh = 0.16;
     this.wheelY = def.wheelY;
     this.platforms = [];
-    const mk = (x, y) => {
+    const mk = (x, y, pw) => {
       const b = makeBody(sim.world, { x, y, fixedRotation: true, userData: this, linearDamping: 0.6 });
       addFixture(b, boxShape(this.hw, this.hh), { cat: CAT.PLATFORM, friction: 0.9 });
-      setBodyMass(b, def.platformWeight || 1);
+      setBodyMass(b, pw);
       sim.world.createJoint(planckLib.PrismaticJoint({
         enableLimit: true, lowerTranslation: def.minY - y, upperTranslation: def.maxY - y,
       }, sim.terrainBody, b, Vec2(x, y), Vec2(0, 1)));
       return b;
     };
     this.a = 0;
-    this.bodyA = mk(def.ax, def.ay);
-    this.bodyB = mk(def.bx, def.by);
+    this.bodyA = mk(def.ax, def.ay, def.weightA || 1);
+    this.bodyB = mk(def.bx, def.by, def.weightB || 1);
+    this.weightA = def.weightA || 1; this.weightB = def.weightB || 1;
     sim.world.createJoint(planckLib.PulleyJoint({ collideConnected: false },
       this.bodyA, this.bodyB,
       Vec2(def.ax, def.wheelY), Vec2(def.bx, def.wheelY),

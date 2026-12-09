@@ -186,7 +186,7 @@ export function buildLevel(sim, def, opts) {
       bx: gx(p.b[0]), by: gy(p.b[1]) - 0.16,
       wheelY: gy(p.wheel),
       minY: gy(p.range[1]) - 0.16, maxY: gy(p.range[0]) - 0.16,
-      platformWeight: p.platformWeight,
+      weightA: p.weightA, weightB: p.weightB,
     }));
   }
   for (const p of def.platforms || []) {
