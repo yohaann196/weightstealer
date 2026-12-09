@@ -98,7 +98,7 @@ export default [
   {
     id: '4-3', name: 'Pulse',
     selfWeight: 1,
-    hint: 'The shaft\'s gravity flips on a beat — up for a moment, then back. Light as you are, you\'ll never reach the top before it flips back: steal the heftstone\'s weight first, so you fall up fast. In the upper room, make the crate heavy enough for the ceiling plate, then slip through the door while it\'s held.',
+    hint: 'The shaft\'s gravity flips on a beat — up for a moment, then back. Light as you are, you\'ll never reach the top before it flips back: steal the heftstone\'s weight first, so you fall up fast. In the upper room the ceiling plate needs 5, but the crate (1) and the heftstone (3) only make 4: give the crate one unit of your own weight too (press Q, then give). While the pulse holds the crate against the plate, slip through the door.',
     map: [
       '####################################################',
       '#################################11#################',
@@ -145,7 +145,7 @@ export default [
     messages: [
       { rect: [1, 20, 6, 10], lines: [[T, 'The shaft is pulsing. Gravity flips up, holds, and drops back — like a heartbeat.'], [W, 'It feels like the whole mountain is breathing.'], [T, 'Someone upstairs is pumping it. Every beat they bottle a little more of the world\'s pull.']] },
       { rect: [12, 20, 2, 10], lines: [[T, 'You\'re feather-light today. Light things fall slowly — even upward. You won\'t make the top in one beat.'], [W, 'Then I\'ll be heavy.']] },
-      { rect: [21, 5, 4, 4], lines: [[T, 'Another pulse ahead, and a plate on the ceiling. A crate rides the beat up — if it\'s heavy enough to count.']] },
+      { rect: [21, 5, 4, 4], lines: [[T, 'Another pulse ahead, and a plate on the ceiling. It wants five. A crate rides the beat up — if it\'s heavy enough to count.'], [W, 'The heftstone only has three. The rest comes out of me, then.']] },
       { rect: [41, 2, 4, 7], lines: [[T, 'The pumps are close now. Gravity is never meant to have a rhythm.']] },
     ],
   },

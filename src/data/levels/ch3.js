@@ -46,7 +46,7 @@ export default [
   },
   {
     id: '3-2', name: 'Leeches', interior: true,
-    hint: 'A leech drone can only lift 3. Give one a fourth unit of weight and it drops out of the air and breaks — and its wreck is worth more than you spent. Kill the leeches one at a time, harvest the scrap, and arrive at the cracked floor heavy enough to fall through.',
+    hint: 'A leech drone weighs 1 and its rotors lift 3. Give one 3 more units (so it weighs 4) and it drops out of the air and breaks — and its wreck is worth more than you spent. Kill the leeches one at a time, harvest the scrap, and arrive at the cracked floor heavy enough to fall through.',
     map: [
       '########################################################',
       '#.................#....................................#',
@@ -76,7 +76,7 @@ export default [
       x: [{ strength: 8 }],
     },
     messages: [
-      { rect: [1, 0, 3, 15], lines: [[T, 'Leech drones. They drink heft out of anything that stands still — including you.'], [T, 'Their rotors can lift three. Not one gram more.'], [TIP, 'Leeches drain your Tare first, then you. Keep moving, or bring them down.']] },
+      { rect: [1, 0, 3, 15], lines: [[T, 'Leech drones. They drink heft out of anything that stands still — including you.'], [T, 'Each one weighs one, and their rotors can lift three. Not one gram more.'], [TIP, 'Leeches drain your Tare first, then you. Keep moving, or bring them down.']] },
       { rect: [19, 0, 3, 15], lines: [[W, 'A whole nest of them.'], [T, 'Every one you drop is a little more weight in your pocket. The floor at the end is cracked — arrive heavy.']] },
       { rect: [44, 16, 3, 3], lines: [[T, 'Below the Mills. The great scales are straight ahead.']] },
     ],

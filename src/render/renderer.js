@@ -91,6 +91,7 @@ export class GameRenderer {
     this.boltGeo = new THREE.SphereGeometry(0.16, 10, 8);
     this.boltMat = new THREE.MeshBasicMaterial({ color: 0xffd080 });
     this.reticle = this.makeReticle();
+    this.ribbon = this.makeRibbon();
     this.scene.add(this.reticle);
     this.quality = 'high';
     this.pulse = 0; this.warp = 0;
@@ -262,6 +263,7 @@ export class GameRenderer {
           const col = e.mode === 'siphon' || e.mode === 'lighten' ? HEFT : INFUSE;
           if (e.mode === 'lighten' || e.mode === 'heavy') {
             this.ctx.selfXfer = 0.35;
+            this.ctx.selfMode = e.mode;
             for (let i = 0; i < 14; i++) {
               const a = Math.random() * Math.PI * 2;
               g.spawn({ x: e.x + Math.cos(a) * 0.9, y: e.y + Math.sin(a) * 0.9, tx: e.x, ty: e.y, home: 5, life: 0.45, size: 0.22, endSize: 0.05, color: e.mode === 'lighten' ? WEIGHTLESS : col });
@@ -270,6 +272,7 @@ export class GameRenderer {
             this.pulse = Math.max(this.pulse, 0.12);
             this.pulseColor = e.mode === 'lighten' ? WEIGHTLESS : INFUSE;
           } else {
+            this.ctx.recoil = 1;
             g.spawn({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, home: 7, life: 0.35, size: 0.6, endSize: 0.25, color: col });
             for (let i = 0; i < 10; i++) g.spawn({ x: e.tx, y: e.ty, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5, life: 0.4, size: 0.14, color: col, drag: 4 });
             const v = [...this.views.entries()].find(([en]) => en.id === e.id);
@@ -279,8 +282,12 @@ export class GameRenderer {
         }
         case 'impact': case 'land': {
           const mag = e.mag * (e.type === 'land' ? Math.max(e.w, 0.5) / 3 : 1);
-          const n = Math.min(24, Math.round(mag / 4));
-          for (let i = 0; i < n; i++) sm.spawn({ x: e.x + (Math.random() - 0.5) * 0.8, y: e.y + 0.05, z: (Math.random() - 0.5), vx: (Math.random() - 0.5) * 4, vy: Math.random() * 1.5, life: 0.8 + Math.random() * 0.5, size: 0.5, endSize: 1.4, color: 0xb0a090, alpha: 0.4, drag: 3 });
+          const n = Math.min(24, Math.round(mag / 4) + (e.type === 'land' && mag > 6 ? 4 : 0));
+          // dust kicks out sideways along the floor, in two puffs
+          for (let i = 0; i < n; i++) {
+            const side = i % 2 ? 1 : -1, sp = 1.2 + Math.random() * (1.5 + Math.min(4, mag / 12));
+            sm.spawn({ x: e.x + side * (0.15 + Math.random() * 0.3), y: e.y + 0.05, z: (Math.random() - 0.5) * 0.8, vx: side * sp, vy: Math.random() * 0.9, life: 0.6 + Math.random() * 0.5, size: 0.35, endSize: 1.2, color: 0xb0a090, alpha: 0.42, drag: 4 });
+          }
           if (mag > 40) this.addShake(Math.min(0.6, mag / 300));
           break;
         }
@@ -416,16 +423,94 @@ export class GameRenderer {
     for (const c of r.children) c.position.set(c.userData.sx * (b.hw + pad), c.userData.sy * (b.hh + pad), 0);
   }
 
+  // The transfer beam: a ribbon of light arcing from the Tare to the target,
+  // with pulses that run toward whoever is receiving the weight.
+  makeRibbon() {
+    const N = 28;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 2 * 3), uv = new Float32Array(N * 2 * 2);
+    const idx = [];
+    for (let i = 0; i < N; i++) {
+      uv[i * 4] = i / (N - 1); uv[i * 4 + 1] = 0; uv[i * 4 + 2] = i / (N - 1); uv[i * 4 + 3] = 1;
+      if (i < N - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, color: { value: new THREE.Color(HEFT) }, dir: { value: 1 }, alpha: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform float time; uniform vec3 color; uniform float dir; uniform float alpha;
+        void main(){
+          float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
+          float core = pow(across, 6.0);
+          float glow = pow(across, 1.6);
+          float run = vUv.x * 14.0 - time * 9.0 * dir;
+          float pulse = 0.55 + 0.45 * sin(run);
+          float ends = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
+          float a = (glow * 0.55 * pulse + core * 1.2) * ends * alpha;
+          gl_FragColor = vec4(color * (0.6 + core * 1.6) , a);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.frustumCulled = false;
+    m.renderOrder = 5;
+    this.scene.add(m);
+    this.ribbonA = 0;
+    this.ribbonEnds = null;
+    return m;
+  }
+
+  updateRibbon(sim, dt, hand) {
+    const bm = sim.beam;
+    const live = bm && bm.target && bm.target.alive && hand;
+    const mat = this.ribbon.material;
+    this.ribbonA += ((live ? 1 : 0) - this.ribbonA) * Math.min(1, dt * (live ? 14 : 8));
+    mat.uniforms.alpha.value = this.ribbonA;
+    mat.uniforms.time.value = this.time;
+    this.ribbon.visible = this.ribbonA > 0.02;
+    if (live) {
+      const t = bm.target;
+      this.ribbonEnds = { hx: hand.x, hy: hand.y, tx: t.x, ty: t.y, mode: bm.mode };
+    }
+    if (!this.ribbon.visible || !this.ribbonEnds) return;
+    const E = this.ribbonEnds;
+    mat.uniforms.color.value.setHex(E.mode === 'infuse' ? INFUSE : HEFT);
+    mat.uniforms.dir.value = E.mode === 'siphon' ? -1 : 1;
+    const pos = this.ribbon.geometry.attributes.position;
+    const N = pos.count / 2;
+    const dx = E.tx - E.hx, dy = E.ty - E.hy;
+    const L = Math.hypot(dx, dy) || 1;
+    const nx = -dy / L, ny = dx / L;
+    const bow = Math.min(1.2, L * 0.12);
+    // the normal toward the camera lets the ribbon face the viewer
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1);
+      const wob = Math.sin(u * 9 - this.time * 7) * 0.07 * Math.sin(u * Math.PI);
+      const arc = Math.sin(u * Math.PI) * bow + wob;
+      const x = E.hx + dx * u + nx * arc, y = E.hy + dy * u + ny * arc;
+      const w = (0.09 + 0.05 * Math.sin(u * Math.PI)) * (0.7 + 0.3 * this.ribbonA) * (1 + (this.ctx.recoil || 0) * 0.8);
+      pos.setXYZ(i * 2, x + nx * w, y + ny * w, 0.35);
+      pos.setXYZ(i * 2 + 1, x - nx * w, y - ny * w, 0.35);
+    }
+    pos.needsUpdate = true;
+  }
+
   updateBeamStream(sim, dt) {
+    const pv = sim.player && this.views.get(sim.player);
+    let hand = null;
+    if (pv && pv.gem && sim.player.alive) { pv.gem.getWorldPosition(this.vec); hand = { x: this.vec.x, y: this.vec.y }; }
+    this.updateRibbon(sim, dt, hand);
     const bm = sim.beam;
     if (!bm || !bm.target.alive) return;
     const p = sim.player;
     const t = bm.target;
-    const hx = p.x + p.facing * 0.3, hy = p.y + 0.05 * p.gdir;
+    const hx = hand ? hand.x : p.x + p.facing * 0.3, hy = hand ? hand.y : p.y + 0.05 * p.gdir;
     const from = bm.mode === 'siphon' ? { x: t.x, y: t.y } : { x: hx, y: hy };
     const to = bm.mode === 'siphon' ? { x: hx, y: hy } : { x: t.x, y: t.y };
     const col = bm.mode === 'siphon' ? HEFT : INFUSE;
-    const n = Math.round(dt * 90);
+    const n = Math.round(dt * 55);
     for (let i = 0; i < n; i++) {
       const sx = from.x + (Math.random() - 0.5) * (bm.mode === 'siphon' ? t.bounds().hw * 1.6 : 0.2);
       const sy = from.y + (Math.random() - 0.5) * (bm.mode === 'siphon' ? t.bounds().hh * 1.6 : 0.2);
@@ -455,7 +540,9 @@ export class GameRenderer {
     const s = this.shake;
     const sx = (Math.random() - 0.5) * s * 0.5, sy = (Math.random() - 0.5) * s * 0.5;
     this.shake = Math.max(0, this.shake - dt * 2.2);
-    this.camera.position.set(cx + sx, cy + 2.4 + sy, this.camDist);
+    // the camera looks slightly down; close shots sit nearer eye level
+    const rise = Math.min(2.4, this.camDist * 0.17);
+    this.camera.position.set(cx + sx, cy + rise + sy, this.camDist);
     this.camera.lookAt(cx + sx * 0.5, cy + 0.2 + sy * 0.5, 0);
     // shadows follow the view
     const tgt = new THREE.Vector3(cx, cy, 0);
@@ -468,6 +555,7 @@ export class GameRenderer {
     this.syncViews(sim);
     this.handleEvents(events);
     this.ctx.selfXfer = Math.max(0, this.ctx.selfXfer - dt);
+    this.ctx.recoil = Math.max(0, (this.ctx.recoil || 0) - dt * 4);
     for (const [e, v] of this.views) {
       if (e.type === 'player' && !e.alive) { v.root.visible = false; for (const s of v.scarfSegs) s.visible = false; continue; }
       v.update(e, alpha, dt, this.ctx);

@@ -395,13 +395,13 @@ class Game {
     this.renderer.frame(sim, alpha, rdt, events);
     if (!this.settings.shake) this.renderer.shake = 0;
     if (this.state !== 'title' && this.state !== 'credits') this.audio.handleEvents(events);
-    // footsteps from the thief's stride
+    // footsteps land when the rig plants a foot
     const pl = sim.player;
-    if (this.state === 'play' && pl && pl.alive && pl.grounded && pl.body && !pl.swimming) {
-      const v = pl.body.getLinearVelocity();
-      this.stride = (this.stride || 0) + Math.abs(v.x - (pl.ground ? pl.ground.vx || 0 : 0)) * dt;
-      if (this.stride > 1.25) { this.stride = 0; this.audio.footstep(pl.w); }
-    } else this.stride = 0.9;
+    const steps = this.renderer.ctx.steps || 0;
+    if (steps !== this.lastSteps) {
+      if ((this.state === 'play' || this.state === 'cutscene') && pl && pl.alive && pl.grounded && !pl.swimming) this.audio.footstep(pl.w);
+      this.lastSteps = steps;
+    }
     if (this.state === 'play' || this.state === 'paused' || this.state === 'transition') {
       this.ui.updateHud(sim);
       this.ui.updateLabels(sim, this.renderer);

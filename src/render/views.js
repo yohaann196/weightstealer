@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getMaterials, signalColor, HEFT, WEIGHTLESS, INFUSE } from './materials.js';
 import { getTextures } from './textures.js';
+import { Rig, restPose, poseIdle, poseLocomotion, posePush, poseAir, poseLand, poseSwim, poseCast, poseSelf, EMOTES, applyEmote } from './rig.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAngle = (a, b, t) => {
@@ -29,6 +30,7 @@ function makeHalo(size) {
 }
 
 // Shared heft indicator: glowing seams whose brightness tracks weight.
+const smooth01 = (k) => k * k * (3 - 2 * k);
 function heftLevel(w) { return Math.min(1, w / 10); }
 
 // ---------------------------------------------------------------------------
@@ -40,70 +42,29 @@ class PlayerView {
     this.face = new THREE.Group();
     this.root.add(this.flipG);
     this.flipG.add(this.face);
-    const f = this.face;
     this.coreMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: HEFT, emissiveIntensity: 2.5 });
     this.tareMat = new THREE.MeshStandardMaterial({ color: 0x302010, emissive: HEFT, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.3 });
     this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffd28a, emissiveIntensity: 3 });
-    // legs
-    this.legs = [];
-    for (const s of [-1, 1]) {
-      const hip = new THREE.Group();
-      hip.position.set(0, -0.28, s * 0.11);
-      const leg = mesh(new THREE.CapsuleGeometry(0.085, 0.3, 4, 8), M.clothDark, 0, -0.2, 0);
-      const boot = mesh(new THREE.BoxGeometry(0.2, 0.1, 0.13), M.leather, 0.04, -0.38, 0);
-      hip.add(leg, boot);
-      f.add(hip);
-      this.legs.push(hip);
-    }
-    // cloak body
-    const prof = [
-      new THREE.Vector2(0.0, 0.3), new THREE.Vector2(0.16, 0.28), new THREE.Vector2(0.22, 0.18),
-      new THREE.Vector2(0.24, 0.0), new THREE.Vector2(0.29, -0.2), new THREE.Vector2(0.33, -0.36), new THREE.Vector2(0.0, -0.36),
-    ];
-    this.cloak = mesh(new THREE.LatheGeometry(prof, 14), M.cloth, 0, 0, 0);
-    this.cloak.scale.set(1, 1, 0.8);
-    f.add(this.cloak);
-    const belt = mesh(new THREE.TorusGeometry(0.235, 0.03, 6, 18), M.leather, 0, -0.02, 0);
-    belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.8, 1);
-    f.add(belt);
-    // heft core
-    this.core = mesh(new THREE.SphereGeometry(0.07, 12, 10), this.coreMat, 0.2, 0.08, 0);
-    f.add(this.core);
-    // head + hood
-    this.head = new THREE.Group();
-    this.head.position.set(0, 0.45, 0);
-    const face = mesh(new THREE.SphereGeometry(0.15, 14, 12), M.skin, 0.03, -0.01, 0);
-    const hood = mesh(new THREE.SphereGeometry(0.2, 16, 12, Math.PI * 0.62, Math.PI * 1.76), M.cloth, 0, 0.02, 0);
-    hood.rotation.y = 0;
-    const tip = mesh(new THREE.ConeGeometry(0.1, 0.22, 8), M.cloth, -0.17, 0.08, 0);
-    tip.rotation.z = Math.PI * 0.62;
-    const mask = mesh(new THREE.BoxGeometry(0.06, 0.06, 0.26), M.clothDark, 0.15, -0.06, 0);
-    const eyeG = new THREE.SphereGeometry(0.026, 8, 6);
-    const e1 = mesh(eyeG, this.eyeMat, 0.155, 0.02, 0.06);
-    const e2 = mesh(eyeG, this.eyeMat, 0.155, 0.02, -0.06);
-    this.head.add(face, hood, tip, mask, e1, e2);
-    f.add(this.head);
-    // arms
-    this.arms = [];
-    for (const s of [-1, 1]) {
-      const sh = new THREE.Group();
-      sh.position.set(0, 0.2, s * 0.25);
-      const arm = mesh(new THREE.CapsuleGeometry(0.06, 0.28, 4, 8), M.cloth, 0, -0.17, 0);
-      sh.add(arm);
-      if (s === 1) {
-        const tare = mesh(new THREE.TorusGeometry(0.075, 0.03, 8, 16), this.tareMat, 0, -0.32, 0);
-        tare.rotation.x = Math.PI / 2;
-        const gem = mesh(new THREE.SphereGeometry(0.05, 10, 8), this.coreMat, 0, -0.37, 0);
-        sh.add(tare, gem);
-        this.gem = gem;
-      } else {
-        const hand = mesh(new THREE.SphereGeometry(0.06, 8, 6), M.leather, 0, -0.33, 0);
-        sh.add(hand);
-      }
-      f.add(sh);
-      this.arms.push(sh);
-    }
-    // scarf: verlet chain in world space
+    // the body: a jointed rig whose feet sit at the bottom of the collider
+    this.squash = new THREE.Group();
+    this.squash.position.y = -0.72;
+    this.face.add(this.squash);
+    this.rig = new Rig('wren', { coatMat: M.cloth, coatDarkMat: M.clothDark, eyeMat: this.eyeMat });
+    this.rig.root.scale.setScalar(1.06);
+    this.squash.add(this.rig.root);
+    // heft core glows in the chest
+    this.core = mesh(new THREE.SphereGeometry(0.065, 12, 10), this.coreMat, 0.2, -0.06, 0);
+    this.rig.chest.add(this.core);
+    // the Tare: a weighing ring on the right wrist with a gem in the palm
+    const tare = mesh(new THREE.TorusGeometry(0.07, 0.026, 8, 16), this.tareMat, 0, -0.17, 0);
+    tare.rotation.x = Math.PI / 2;
+    this.rig.armR.elb.add(tare);
+    this.gem = mesh(new THREE.SphereGeometry(0.045, 10, 8), this.coreMat, 0.02, -0.03, 0);
+    this.rig.armR.hand.add(this.gem);
+    // scarf wrap at the neck, tails simulated in world space
+    const neck = mesh(new THREE.TorusGeometry(0.11, 0.05, 6, 14), M.scarf, 0, 0.0, 0);
+    neck.rotation.x = Math.PI / 2;
+    this.rig.neck.add(neck);
     this.scarfPts = [];
     this.scarfSegs = [];
     const segGeo = new THREE.BoxGeometry(1, 0.11, 0.16);
@@ -115,78 +76,116 @@ class PlayerView {
         this.scarfSegs.push(s);
       }
     }
-    const neck = mesh(new THREE.TorusGeometry(0.16, 0.06, 6, 14), M.scarf, 0, 0.3, 0);
-    neck.rotation.x = Math.PI / 2;
-    f.add(neck);
     this.halo = makeHalo(2.4);
     this.root.add(this.halo);
     this.light = new THREE.PointLight(HEFT, 0, 5, 2);
     this.light.position.set(0.3, 0, 0.6);
     this.root.add(this.light);
-    this.faceAngle = -0.55;
+    this.faceAngle = -0.65;
     this.t = 0;
-    this.scale = 1;
+    this.ph = 0;
+    this.landK = 0;
+    this.wasGrounded = true;
+    this.prevVy = 0;
+    this.target = restPose();
+    this.tmp = new THREE.Vector3();
+    this.emoteRef = null; this.emoteT0 = 0;
     ctx.scene.add(this.root);
     this.ctx = ctx;
   }
   update(e, alpha, dt, ctx) {
     const p = interp(e, alpha);
     this.t += dt;
+    const t = this.t;
     const sim = ctx.sim;
     this.root.position.set(p.x, p.y, 0);
     this.flipG.rotation.x = e.flip * Math.PI;
-    const target = e.facing > 0 ? -0.55 : Math.PI + 0.55;
-    this.faceAngle = lerpAngle(this.faceAngle, target, Math.min(1, dt * 12));
+    const target = e.facing > 0 ? -0.65 : Math.PI + 0.65;
+    this.faceAngle = lerpAngle(this.faceAngle, target, Math.min(1, dt * 11));
     this.face.rotation.y = this.faceAngle;
-    // weight shapes the silhouette
-    const wk = (e.w - 3) * 0.045;
-    const squash = e.landImpact * 0.22;
-    const airStretch = !e.grounded && e.w > 0 ? Math.min(0.12, Math.abs(e.body ? e.body.getLinearVelocity().y : 0) * 0.008) : 0;
-    this.face.scale.set(1 + wk + squash * 0.6, 1 - squash + airStretch, 1 + wk + squash * 0.6);
-    this.face.position.y = -squash * 0.3;
     const v = e.body ? e.body.getLinearVelocity() : { x: 0, y: 0 };
+    const up = e.flip > 0.5 ? -1 : 1;
+    const vy = v.y * up;
     const gv = e.ground ? e.ground.vx : 0;
     const speed = Math.abs(v.x - gv);
-    const run = e.grounded && speed > 0.3;
-    const ph = e.runPhase * 2.2;
-    const amp = run ? Math.min(1, speed / 6) * 0.9 : 0;
-    const floaty = e.w === 0 || (!e.grounded && e.w <= 1);
-    this.legs[0].rotation.z = lerp(this.legs[0].rotation.z, run ? Math.sin(ph) * amp : (e.grounded ? 0 : (floaty ? Math.sin(this.t * 3) * 0.3 : 0.5)), Math.min(1, dt * 14));
-    this.legs[1].rotation.z = lerp(this.legs[1].rotation.z, run ? -Math.sin(ph) * amp : (e.grounded ? 0 : (floaty ? -Math.sin(this.t * 3) * 0.3 : -0.3)), Math.min(1, dt * 14));
-    // arms; the Tare arm reaches toward the target while transferring
+    // landing crouch, scaled by how hard we came down
+    if (e.grounded && !this.wasGrounded && dt > 0) this.landK = Math.max(this.landK, Math.min(1, 0.18 + Math.max(0, -this.prevVy) / 18));
+    this.wasGrounded = e.grounded;
+    if (!e.grounded) this.prevVy = vy;
+    this.landK = Math.max(0, this.landK - dt * 3.2);
+
+    // choose a pose
+    const P = this.target;
+    const moving = e.grounded && speed > 0.25 && dt > 0;
+    const pushing = e.grounded && e.moveX && e.pushDir === e.moveX;
+    if (moving || pushing) {
+      const steps = pushing ? 1.4 + speed * 0.4 : 1.7 + speed * 0.33;
+      const before = Math.floor(this.ph / Math.PI);
+      this.ph += dt * steps * Math.PI;
+      if (Math.floor(this.ph / Math.PI) !== before) ctx.steps = (ctx.steps || 0) + 1;
+    }
+    let full = true; // whole body is posed by the action (vs. arms only)
+    if (e.swimming) poseSwim(P, t, Math.min(1, Math.hypot(v.x, v.y) / 5));
+    else if (!e.grounded) poseAir(P, vy, t, { floaty: e.w <= 1 });
+    else if (pushing) posePush(P, this.ph, Math.max(speed / 3, 0.15));
+    else if (moving) { poseLocomotion(P, this.ph, speed / 6, { w: e.w }); full = false; }
+    else poseIdle(P, t, { w: e.w });
+    if (e.grounded && this.landK > 0) poseLand(P, smooth01(this.landK));
+
+    // working the Tare
     const beam = sim.beam;
     const selfXfer = ctx.selfXfer > 0;
-    let aimArm = null;
+    const still = e.grounded && !moving && !pushing;
     if (beam && beam.target && beam.target.alive) {
-      const dx = beam.target.x - p.x, dy = (beam.target.y - p.y) * (e.flip > 0.5 ? -1 : 1);
-      const facingSign = e.facing;
-      aimArm = Math.atan2(dy, dx * facingSign) + Math.PI / 2;
+      const dx = beam.target.x - p.x, dy = (beam.target.y - p.y) * up;
+      const aim = Math.atan2(dy, Math.abs(dx) < 0.01 ? 0.01 : dx * e.facing);
+      const pull = beam.mode === 'siphon';
+      if (still) poseCast(P, aim, pull ? 'pull' : 'push', t, ctx.recoil || 0);
+      else {
+        P.shR = aim + Math.PI / 2 - P.lean - P.chest; P.elbR = 0.06; P.outR = 0.12;
+        P.headPitch = Math.max(-0.5, Math.min(0.5, -aim * 0.6));
+      }
+    } else if (selfXfer) {
+      const heavy = ctx.selfMode === 'heavy';
+      if (still) poseSelf(P, heavy, t);
+      else { P.shR = 0.95; P.elbR = 2.1; P.outR = 0.05; P.shL = 0.95; P.elbL = 2.1; P.outL = 0.05; P.headPitch = 0.3; }
     }
-    const swing = run ? Math.sin(ph) * amp * 0.8 : Math.sin(this.t * 1.6) * 0.05;
-    this.arms[0].rotation.z = lerp(this.arms[0].rotation.z, -swing + (floaty ? 1.2 : 0), Math.min(1, dt * 12));
-    const tgtArm = aimArm != null ? aimArm : selfXfer ? -0.9 : swing + (floaty ? 1.4 : 0);
-    this.arms[1].rotation.z = lerpAngle(this.arms[1].rotation.z, tgtArm, Math.min(1, dt * 14));
-    this.cloak.rotation.z = lerp(this.cloak.rotation.z, -Math.max(-0.25, Math.min(0.25, v.x * 0.03)) * (e.facing), Math.min(1, dt * 8));
-    this.head.position.y = 0.45 + (run ? Math.abs(Math.sin(ph)) * 0.03 : Math.sin(this.t * 1.6) * 0.008);
+    if (e.stun > 0) EMOTES.recoil(P, 0.35 - e.stun, t);
+    if (e.talking && still && !e.emote && !beam) EMOTES.talk(P, 0, t);
+    // cutscene acting
+    if (e.emote) {
+      if (e.emote !== this.emoteRef) { this.emoteRef = e.emote; this.emoteT0 = t; this.emoteDone = false; }
+      if (!this.emoteDone && !applyEmote(P, { name: e.emote.name, t0: this.emoteT0 }, t)) this.emoteDone = true;
+    }
+    void full;
+    this.rig.apply(P, dt);
+
+    // weight shapes the silhouette: bulk when heavy, slight stretch in flight
+    const wk = (e.w - 3) * 0.035;
+    const airStretch = !e.grounded && e.w > 0 ? Math.min(0.08, Math.abs(vy) * 0.006) : 0;
+    const sq = this.landK * this.landK * 0.12;
+    this.squash.scale.set(1 + wk + sq * 0.5, 1 - wk * 0.15 - sq + airStretch, 1 + wk + sq * 0.5);
+
     // glow
     const transferring = !!beam || selfXfer;
     const col = beam && beam.mode === 'infuse' ? INFUSE : HEFT;
     this.tareMat.emissive.setHex(col);
     this.tareMat.emissiveIntensity = lerp(this.tareMat.emissiveIntensity, transferring ? 4 : 0.8 + e.res / Math.max(1, e.cap) * 1.5, Math.min(1, dt * 8));
     this.coreMat.emissive.setHex(e.w === 0 ? WEIGHTLESS : HEFT);
-    this.coreMat.emissiveIntensity = 1.5 + e.w * 0.25;
-    this.core.scale.setScalar(0.6 + e.w * 0.12);
+    this.coreMat.emissiveIntensity = 0.9 + e.w * 0.16 + Math.sin(t * (2 + e.w * 0.4)) * 0.2;
+    this.core.scale.setScalar(0.45 + e.w * 0.07);
     this.light.color.setHex(col);
     this.light.intensity = lerp(this.light.intensity, transferring ? 6 : 1.2, Math.min(1, dt * 6));
     this.halo.material.opacity = lerp(this.halo.material.opacity, e.w === 0 ? 0.55 : e.w === 1 ? 0.18 : 0, Math.min(1, dt * 5));
-    // scarf
-    this.updateScarf(p, e, dt, v);
+    // scarf hangs from the neck
+    this.root.updateMatrixWorld(true);
+    this.rig.neck.getWorldPosition(this.tmp);
+    this.updateScarf(this.tmp.x - e.facing * 0.06, this.tmp.y, e, dt);
     this.root.visible = true;
   }
-  updateScarf(p, e, dt, v) {
+  updateScarf(ax, ay, e, dt) {
     const pts = this.scarfPts;
     const up = e.flip > 0.5 ? -1 : 1;
-    const ax = p.x - e.facing * 0.08, ay = p.y + 0.3 * up;
     pts[0].x = ax; pts[0].y = ay;
     const g = e.w === 0 ? 3 : -26 * up;
     const sub = 2;
@@ -222,6 +221,7 @@ class PlayerView {
   remove(ctx) {
     ctx.scene.remove(this.root);
     for (const s of this.scarfSegs) ctx.scene.remove(s);
+    this.rig.dispose();
   }
 }
 
@@ -308,6 +308,7 @@ class PropView {
     this.halo = makeHalo(e.hw * 4 + 0.8);
     this.root.add(this.halo);
     this.t = Math.random() * 10;
+    this.spring = 0; this.springV = 0;
     ctx.scene.add(this.root);
   }
   update(e, alpha, dt) {
@@ -322,12 +323,24 @@ class PropView {
       this.glowMat.emissiveIntensity = weightless ? 2.5 : (e.kind === 'core' ? 1.5 + hl * 3 : hl * 3.2);
     } else this.glowMat.emissiveIntensity = 1.5 + Math.sin(this.t * 3) * 0.5;
     this.halo.material.opacity = lerp(this.halo.material.opacity, weightless ? 0.45 : 0, Math.min(1, dt * 4));
-    // a gentle wobble when weightless
-    this.inner.rotation.x = weightless ? Math.sin(this.t * 1.7) * 0.08 : 0;
-    this.inner.rotation.y = weightless ? Math.sin(this.t * 1.3) * 0.12 : 0;
+    // weightless things turn slowly in the air, easing in and out of it
+    this.float = lerp(this.float || 0, weightless ? 1 : 0, Math.min(1, dt * 3));
+    this.inner.rotation.x = Math.sin(this.t * 1.7) * 0.1 * this.float;
+    this.inner.rotation.y = Math.sin(this.t * 1.3) * 0.16 * this.float;
+    this.inner.rotation.z = Math.sin(this.t * 0.9 + 1) * 0.06 * this.float;
+    // a springy punch when weight is added or taken, a squash when it lands
+    if (this.lastW != null && e.w !== this.lastW) this.springV += (e.w > this.lastW ? -1 : 1) * 3.2;
+    this.lastW = e.w;
+    const vy = e.body ? e.body.getLinearVelocity().y : 0;
+    if (this.prevVy != null && this.prevVy < -3 && vy > this.prevVy + 2.5) this.springV -= Math.min(4, -this.prevVy * 0.35);
+    this.prevVy = vy;
+    this.springV = (this.springV || 0) + (-this.spring * 260 - this.springV * 14) * Math.min(dt, 1 / 30);
+    this.spring = (this.spring || 0) + this.springV * Math.min(dt, 1 / 30);
+    const sp = Math.max(-0.3, Math.min(0.3, this.spring));
     // heavier = visibly denser
     const k = 1 + Math.min(0.12, e.w * 0.004);
-    this.inner.scale.setScalar(e.kind === 'feather' ? 1 + Math.min(0.6, e.w * 0.03) : k);
+    const base = e.kind === 'feather' ? 1 + Math.min(0.6, e.w * 0.03) : k;
+    this.inner.scale.set(base * (1 - sp * 0.6), base * (1 + sp), base * (1 - sp * 0.6));
     if (this.featherMesh) this.featherMesh.material.color.setHex(e.w > 4 ? 0xb0a898 : 0xf4efe6);
   }
   remove(ctx) { ctx.scene.remove(this.root); }

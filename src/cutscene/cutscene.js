@@ -101,12 +101,12 @@ export class Cutscene {
       r.cinematic = true;
       r.focus = null;
       for (const c of shot.cast || []) this.puppets[c.id || c.kind] = new Puppet(r.scene, c.kind, c.x, c.y, c.facing || 1);
-      for (const c of shot.cast || []) { const pu = this.puppets[c.id || c.kind]; if (c.float) pu.floatAmp = c.float; }
+      for (const c of shot.cast || []) { const pu = this.puppets[c.id || c.kind]; if (c.float) pu.floatAmp = c.float; if (c.emote) pu.emote(c.emote); }
       this.bubbleEl.classList.add('hidden');
       this.radioEl.classList.add('hidden');
       this.narrEl.classList.remove('show');
     } else {
-      for (const c of shot.cast || []) this.puppets[c.id || c.kind] = { x: c.x, y: c.y, target: null, speed: 2.2, update(dt) { if (this.target != null) { const d = this.target - this.x; const s = Math.sign(d) * Math.min(Math.abs(d), this.speed * dt); this.x += s; if (Math.abs(this.target - this.x) < 0.03) this.target = null; } }, walkTo(x, s = 2.2) { this.target = x; this.speed = s; }, gesture() {}, remove() {} };
+      for (const c of shot.cast || []) this.puppets[c.id || c.kind] = { x: c.x, y: c.y, target: null, speed: 2.2, update(dt) { if (this.target != null) { const d = this.target - this.x; const s = Math.sign(d) * Math.min(Math.abs(d), this.speed * dt); this.x += s; if (Math.abs(this.target - this.x) < 0.03) this.target = null; } }, walkTo(x, s = 2.2) { this.target = x; this.speed = s; }, gesture() {}, emote() {}, face() {}, remove() {} };
     }
     this.updateCamera();
   }
@@ -147,6 +147,11 @@ export class Cutscene {
     if (b.walk) { const pu = this.puppets[b.walk]; if (pu) pu.walkTo(b.to, b.speed); }
     if (b.face) { const pu = this.puppets[b.face]; if (pu) pu.facing = b.dir; }
     if (b.wrenFace) p.facing = b.wrenFace;
+    if (b.emote) {
+      const [who, name] = b.emote;
+      if (who === 'wren') p.emote = name ? { name } : null;
+      else { const pu = this.puppets[who]; if (pu) pu.emote(name); }
+    }
     if (b.gesture) { const pu = this.puppets[b.gesture]; if (pu) pu.gesture(b.dur); }
     if (b.float) this.floatProps(b.float, b);
     if (b.drop) this.dropFloaters(b.drop);
@@ -296,15 +301,17 @@ export class Cutscene {
   footsteps(dt) {
     const p = this.sim.player, a = this.env.audio;
     if (!a) return;
-    if (p.alive && p.grounded && p.body) {
-      this.stride = (this.stride || 0) + Math.abs(p.body.getLinearVelocity().x) * dt;
-      if (this.stride > 1.25) { this.stride = 0; a.footstep(p.w); }
+    const steps = this.env.renderer.ctx.steps || 0;
+    if (steps !== this.lastSteps) {
+      if (this.lastSteps != null && p.alive && p.grounded && p.y > 0) a.footstep(p.w);
+      this.lastSteps = steps;
     }
     for (const k in this.puppets) {
       const pu = this.puppets[k];
-      if (pu.target == null) { pu.stride = 0.6; continue; }
-      pu.stride = (pu.stride || 0) + pu.speed * dt;
-      if (pu.stride > 1.3) { pu.stride = 0; a.play('step', { vol: 0.45, w: pu.kind === 'kell' ? 7 : 2 }); }
+      if (pu.steps !== pu.heard) {
+        if (pu.heard != null) a.play('step', { vol: 0.45, w: pu.kind === 'kell' ? 7 : 2 });
+        pu.heard = pu.steps;
+      }
     }
   }
 
@@ -344,6 +351,7 @@ export class Cutscene {
   updateText(dt) {
     const a = this.env.audio, r = this.env.renderer;
     for (const k in this.puppets) this.puppets[k].talking = false;
+    this.sim.player.talking = false;
     if (this.line) {
       const L = this.line;
       const changed = this.typeStep(L, dt, L.sp.pitch, () => a && a.sample('type', 0.22, L.sp.pitch * (0.92 + Math.random() * 0.16)));
@@ -351,6 +359,7 @@ export class Cutscene {
       if (changed) this.lineEl.querySelector('.txt').innerHTML = typing ? L.plain.slice(0, L.n) : L.text;
       const pu = this.puppets[L.who];
       if (pu) pu.talking = typing;
+      if (L.who === 'wren') this.sim.player.talking = typing;
       const anc = this.anchorOf(L.who);
       if (anc && this.lineEl === this.bubbleEl) {
         const s = r.worldToScreen(anc.x, anc.y);

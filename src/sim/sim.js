@@ -280,7 +280,8 @@ export class LevelSim {
       for (const e of this.entities) {
         if (!e.alive || !e.mobile) continue;
         const b = e.bounds();
-        if (Math.abs(nx - b.x) < b.hw + 0.12 && Math.abs(ny - b.y) < b.hh + 0.12) { hit = e; break; }
+        const pad = e === this.player ? 0.24 : 0.12;
+        if (Math.abs(nx - b.x) < b.hw + pad && Math.abs(ny - b.y) < b.hh + pad) { hit = e; break; }
       }
       if (hit) {
         if (hit === this.player) { if (hit.w < MAX_SELF_WEIGHT) hit.setWeight(hit.w + 1); }
