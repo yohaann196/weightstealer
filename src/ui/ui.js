@@ -160,9 +160,13 @@ export class UI {
         } else if (e.type === 'vent') {
           if (!near(e, 12)) continue;
           show(e, e.x, e.y0 + 0.6, 'fragile', `↑ lifts under ${Math.ceil(e.strength)}`);
-        } else if (e.type === 'beam' && (e.signals.level)) {
+        } else if (e.type === 'beam') {
           if (!near(e, 16)) continue;
-          show(e, e.pivot.x, e.pivot.y - 0.7, 'plate' + (e.isLevel ? ' on' : ''), e.isLevel ? 'level ✓' : 'balance', (el) => { el.style.borderColor = hex(signalColor(e.signals.level)); });
+          const sig = e.signals.level || e.signals.left || e.signals.right;
+          const [L, R] = e.pans.map((p) => Math.round(p.load || 0));
+          const ratio = e.armL === e.armR ? '' : ` <span class="dim">(arms ${+e.armL.toFixed(1)}:${+e.armR.toFixed(1)})</span>`;
+          const txt = `${L} ⚖ ${R}${ratio}${e.signals.level ? (e.isLevel ? ' · level ✓' : '') : ''}`;
+          show(e, e.pivot.x, e.pivot.y + 0.75, 'plate' + (e.isLevel && e.signals.level ? ' on' : ''), txt, (el) => { if (sig) el.style.borderColor = hex(signalColor(sig)); });
         }
       }
     }

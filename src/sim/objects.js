@@ -224,48 +224,104 @@ export class Fragile extends Entity {
 // ---------------------------------------------------------------------------
 // Balance beams: enormous levers. They report whether they hang level.
 export class Beam extends Entity {
+  // A balance: a bar on a pivot with two pans hanging from its ends. Loads act
+  // on the bar only through the two hinges, so torque is exactly weight x arm.
   constructor(sim, def) {
     super(sim, 'beam');
     const px = def.px, py = def.py;
-    this.len = def.len;
-    this.hw = def.len / 2; this.hh = 0.18;
-    this.x = px + (def.offset || 0); this.y = py;
-    this.cups = def.cups !== false;
-    this.limit = (def.limit || 18) * Math.PI / 180;
+    const half = (def.len || 8) / 2;
+    this.armL = def.arms ? def.arms[0] : half;
+    this.armR = def.arms ? def.arms[1] : half;
+    this.len = this.armL + this.armR;
+    this.drop = def.drop != null ? def.drop : 2.2;
+    this.panHW = (def.panWidth || 2.6) / 2;
+    this.lip = def.lip != null ? def.lip : 0.45;
+    this.limit = (def.limit || 14) * Math.PI / 180;
     this.signals = def.signals || {};
-    this.tolerance = (def.tolerance || 2.2) * Math.PI / 180;
+    this.tolerance = (def.tolerance || 2) * Math.PI / 180;
     this.levelTime = 0;
-    this.w = def.w != null ? def.w : 4;
-    this.name = 'Balance Beam';
+    this.w = def.w != null ? def.w : 3;
+    this.name = 'Balance';
     this.state = 'level';
-    this.body = makeBody(sim.world, { x: this.x, y: py, userData: this, angularDamping: 2.5 });
-    const fopt = { cat: CAT.PLATFORM, friction: 0.8 };
-    addFixture(this.body, boxShape(this.hw, this.hh), fopt);
-    if (this.cups) {
-      const lipH = def.lip || 0.55;
-      addFixture(this.body, boxShape(0.1, lipH / 2, { x: -this.hw + 0.1, y: this.hh + lipH / 2 }), fopt);
-      addFixture(this.body, boxShape(0.1, lipH / 2, { x: this.hw - 0.1, y: this.hh + lipH / 2 }), fopt);
-    }
-    setBodyMass(this.body, Math.max(this.w, 0.5));
-    const pivotBody = sim.terrainBody;
+    this.pivot = { x: px, y: py };
+    this.x = px; this.y = py;
+    this.body = makeBody(sim.world, { x: px, y: py, userData: this, angularDamping: 3 });
+    addFixture(this.body, boxShape(0.4, 0.2), { cat: CAT.PLATFORM, mask: 0 });
+    // a massive bar keeps the hinge solver stiff under heavy loads
+    setBodyMass(this.body, 40);
     this.joint = sim.world.createJoint(planckLib.RevoluteJoint({
       enableLimit: true, lowerAngle: -this.limit, upperAngle: this.limit,
-      enableMotor: true, maxMotorTorque: def.friction != null ? def.friction : 2.5, motorSpeed: 0,
-    }, pivotBody, this.body, Vec2(px, py)));
-    this.pivot = { x: px, y: py };
+      enableMotor: true, maxMotorTorque: def.friction != null ? def.friction : 2, motorSpeed: 0,
+    }, sim.terrainBody, this.body, Vec2(px, py)));
+    // pans: equal moments when empty, whatever the arms
+    const longArm = Math.max(this.armL, this.armR);
+    this.pans = [-1, 1].map((side) => {
+      const arm = side < 0 ? this.armL : this.armR;
+      const hx = px + side * arm, hy = py;
+      const top = py - this.drop;
+      const b = makeBody(sim.world, { x: hx, y: top - 0.12, userData: this, fixedRotation: true, linearDamping: 0.3 });
+      const fo = { cat: CAT.PLATFORM, friction: 0.9 };
+      addFixture(b, boxShape(this.panHW, 0.12), fo);
+      addFixture(b, boxShape(0.08, this.lip / 2, { x: -this.panHW + 0.08, y: 0.12 + this.lip / 2 }), fo);
+      addFixture(b, boxShape(0.08, this.lip / 2, { x: this.panHW - 0.08, y: 0.12 + this.lip / 2 }), fo);
+      setBodyMass(b, 2.5 * longArm / arm);
+      sim.world.createJoint(planckLib.RevoluteJoint({}, this.body, b, Vec2(hx, hy)));
+      return { body: b, side, arm, x: hx, y: top - 0.12, a: 0, px: hx, py: top - 0.12, pa: 0, hx, hy };
+    });
+    this.arm = Math.max(0.5, Math.min(this.armL, this.armR));
     this.snapPrev();
+  }
+  snapPrev() { this.syncFromBody(); this.savePrev(); }
+  savePrev() {
+    super.savePrev();
+    if (this.pans) for (const p of this.pans) { p.px = p.x; p.py = p.y; p.pa = p.a; }
+  }
+  syncFromBody() {
+    super.syncFromBody();
+    if (this.pans) {
+      const c = Math.cos(this.a), sn = Math.sin(this.a);
+      for (const p of this.pans) {
+        const pos = p.body.getPosition();
+        p.x = pos.x; p.y = pos.y; p.a = p.body.getAngle();
+        p.hx = this.x + c * p.side * p.arm; p.hy = this.y + sn * p.side * p.arm;
+      }
+    }
+  }
+  preStep() {
+    const b = this.body;
+    let load = 0;
+    for (const pan of this.pans) {
+      pan.load = 0;
+      for (let ce = pan.body.getContactList(); ce; ce = ce.next) {
+        if (!ce.contact.isTouching()) continue;
+        const o = ce.other;
+        if (o.isDynamic() && o !== b) { const m = o.getMass(); load += m; pan.load += m; }
+      }
+    }
+    // self-righting, scaled so one unit of imbalance always tips it clearly
+    const k = G * (this.arm * 0.45 / this.limit + 0.9 * load + 1.5);
+    const inertia = load * this.arm * this.arm + 5 * this.arm * this.arm + b.getInertia();
+    const c = 1.6 * Math.sqrt(k * inertia);
+    b.applyTorque(-k * b.getAngle() - c * b.getAngularVelocity(), true);
+  }
+  bounds() { return { x: this.x, y: this.y - this.drop / 2, hw: this.len / 2 + this.panHW, hh: this.drop / 2 + 0.5 }; }
+  destroy() {
+    if (this.pans) for (const p of this.pans) this.sim.world.destroyBody(p.body);
+    super.destroy();
   }
   postStep(dt) {
     const a = this.body.getAngle();
     const av = this.body.getAngularVelocity();
-    let st = 'level';
-    if (a > this.limit * 0.7) st = 'left';
-    else if (a < -this.limit * 0.7) st = 'right';
+    let st;
+    const tip = Math.max(this.tolerance * 1.5, this.limit * 0.25);
+    if (a > tip) st = 'left';
+    else if (a < -tip) st = 'right';
     else if (Math.abs(a) < this.tolerance && Math.abs(av) < 0.12) st = 'level';
     else st = 'moving';
     if (st === 'level') this.levelTime += dt; else this.levelTime = 0;
     const isLevel = this.levelTime > 0.6;
     if (st !== this.state && (st === 'left' || st === 'right')) this.sim.emit({ type: 'beamTilt', x: this.x, y: this.y, id: this.id });
+    if (isLevel && !this.isLevel) this.sim.emit({ type: 'beamLevel', x: this.x, y: this.y, id: this.id });
     this.state = st;
     this.isLevel = isLevel;
     const s = this.signals;

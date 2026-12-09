@@ -479,47 +479,65 @@ class BeamView {
   constructor(e, ctx) {
     const M = getMaterials();
     this.root = new THREE.Group();
-    this.plank = new THREE.Group();
-    this.root.add(this.plank);
-    const L = e.len;
     const tex = getTextures();
-    const wood = M.wood.clone();
-    wood.map = tex.wood.clone(); wood.map.needsUpdate = true; wood.map.repeat.set(L / 2, 0.25);
-    this.plank.add(mesh(new THREE.BoxGeometry(L, 0.36, 1.5), wood));
-    const rail = new THREE.BoxGeometry(L, 0.08, 0.08);
-    this.plank.add(mesh(rail, M.brass, 0, 0.16, 0.76), mesh(rail, M.brass, 0, -0.16, 0.76));
-    if (e.cups) {
-      for (const s of [-1, 1]) this.plank.add(mesh(new THREE.BoxGeometry(0.2, 0.55, 1.5), M.iron, s * (L / 2 - 0.1), 0.18 + 0.275, 0));
+    // the bar: an iron truss rotating about the pivot
+    this.bar = new THREE.Group();
+    const L = e.len, cx = (e.armR - e.armL) / 2;
+    this.bar.add(mesh(new THREE.BoxGeometry(L + 0.3, 0.14, 0.5), M.iron, cx, 0.22, 0));
+    this.bar.add(mesh(new THREE.BoxGeometry(L + 0.3, 0.14, 0.5), M.iron, cx, -0.22, 0));
+    const strut = new THREE.BoxGeometry(0.08, 0.5, 0.4);
+    for (let x = -e.armL; x <= e.armR + 1e-6; x += 0.5) {
+      const m = mesh(strut, M.brass, x, 0, 0);
+      m.rotation.z = (Math.round(x * 2) % 2 ? 0.7 : -0.7);
+      this.bar.add(m);
     }
-    // pivot support reaching down to the ground
+    for (const sx of [-e.armL, e.armR]) {
+      const hub = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 10), M.brass, sx, 0, 0);
+      hub.rotation.x = Math.PI / 2;
+      this.bar.add(hub);
+    }
+    this.root.add(this.bar);
+    // pans: wooden trays with brass rims, hung on chains
+    const wood = M.wood.clone();
+    wood.map = tex.wood.clone(); wood.map.needsUpdate = true; wood.map.repeat.set(e.panHW, 0.25);
+    this.pans = e.pans.map(() => {
+      const g = new THREE.Group();
+      g.add(mesh(new THREE.BoxGeometry(e.panHW * 2, 0.24, 1.6), wood));
+      const lipG = new THREE.BoxGeometry(0.16, e.lip, 1.6);
+      for (const sx of [-1, 1]) g.add(mesh(lipG, M.brass, sx * (e.panHW - 0.08), 0.12 + e.lip / 2, 0));
+      g.add(mesh(new THREE.BoxGeometry(e.panHW * 2 + 0.1, 0.06, 0.06), M.brass, 0, -0.1, 0.8));
+      this.root.add(g);
+      return g;
+    });
+    // chains drawn as thin boxes, re-aimed every frame
+    this.chainGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 5);
+    this.chains = [];
+    for (let i = 0; i < 4; i++) { const c = mesh(this.chainGeo, M.iron); this.root.add(c); this.chains.push(c); }
+    // support post down to the ground
     const sim = ctx.sim;
-    let gy = e.pivot.y - 1;
+    let gy = 0;
     for (let y = e.pivot.y - 0.5; y > 0; y -= 0.5) {
       const r = sim.height - 1 - Math.floor(y), c = Math.floor(e.pivot.x);
       if (r >= 0 && r < sim.height && sim.tiles[r] && sim.tiles[r][c]) { gy = Math.floor(y) + 1; break; }
-      gy = y;
     }
     const hgt = Math.max(0.3, e.pivot.y - gy);
     this.support = new THREE.Group();
-    const leg = new THREE.BoxGeometry(0.18, hgt + 0.3, 0.18);
+    const leg = new THREE.BoxGeometry(0.2, hgt + 0.3, 0.2);
     for (const s of [-1, 1]) {
-      const l = mesh(leg, M.iron, s * hgt * 0.18, -hgt / 2, 0);
-      l.rotation.z = s * 0.35;
+      const l = mesh(leg, M.iron, s * hgt * 0.12, -hgt / 2, -0.7);
+      l.rotation.z = s * 0.22;
       this.support.add(l);
-      const l2 = mesh(leg, M.iron, s * hgt * 0.18, -hgt / 2, -0.9);
-      l2.rotation.z = s * 0.35;
-      this.support.add(l2);
     }
-    const axle = mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.1, 12), M.brass, 0, 0, -0.2);
+    const axle = mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.6, 14), M.brass, 0, 0, -0.3);
     axle.rotation.x = Math.PI / 2;
     this.support.add(axle);
     this.lampMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff4030, emissiveIntensity: 2 });
-    this.hasLamp = !!(e.signals.level || e.signals.left || e.signals.right);
+    const sig = e.signals.level || e.signals.left || e.signals.right;
+    this.hasLamp = !!sig;
     if (this.hasLamp) {
-      this.lamp = mesh(new THREE.SphereGeometry(0.14, 10, 8), this.lampMat, 0, 0.0, 0.95);
+      this.lamp = mesh(new THREE.SphereGeometry(0.16, 10, 8), this.lampMat, 0, 0, 0.55);
       this.support.add(this.lamp);
-      const sig = e.signals.level || e.signals.left || e.signals.right;
-      const ring = mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 16), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: signalColor(sig), emissiveIntensity: 1.5 }), 0, 0, 0.95);
+      const ring = mesh(new THREE.TorusGeometry(0.26, 0.05, 6, 16), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: signalColor(sig), emissiveIntensity: 1.5 }), 0, 0, 0.55);
       this.support.add(ring);
     }
     this.support.position.set(e.pivot.x, e.pivot.y, 0);
@@ -527,9 +545,26 @@ class BeamView {
     ctx.scene.add(this.root);
   }
   update(e, alpha) {
-    const p = interp(e, alpha);
-    this.plank.position.set(p.x, p.y, 0);
-    this.plank.rotation.z = p.a;
+    const a = e.pa + (e.a - e.pa) * alpha;
+    this.bar.position.set(e.pivot.x, e.pivot.y, 0);
+    this.bar.rotation.z = a;
+    const c = Math.cos(a), sn = Math.sin(a);
+    e.pans.forEach((p, i) => {
+      const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha, pa = p.pa + (p.a - p.pa) * alpha;
+      const g = this.pans[i];
+      g.position.set(x, y, 0); g.rotation.z = pa;
+      const hx = e.pivot.x + c * p.side * p.arm, hy = e.pivot.y + sn * p.side * p.arm;
+      const pc = Math.cos(pa), ps = Math.sin(pa);
+      for (let k = 0; k < 2; k++) {
+        const ox = (k ? 1 : -1) * (e.panHW - 0.1);
+        const ex = x + pc * ox - ps * (e.lip + 0.12), ey = y + ps * ox + pc * (e.lip + 0.12);
+        const ch = this.chains[i * 2 + k];
+        const dx = ex - hx, dy = ey - hy, len = Math.hypot(dx, dy);
+        ch.position.set((hx + ex) / 2, (hy + ey) / 2, 0.25);
+        ch.scale.set(1, len, 1);
+        ch.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+      }
+    });
     if (this.hasLamp) {
       const on = (e.signals.level && e.isLevel) || (e.signals.left && e.state === 'left') || (e.signals.right && e.state === 'right');
       this.lampMat.emissive.setHex(on ? 0x60ff70 : 0xff4030);

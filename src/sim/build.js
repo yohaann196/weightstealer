@@ -177,7 +177,7 @@ export function buildLevel(sim, def, opts) {
   const gx = (c) => c;
   const gy = (r) => H - r;
   for (const b of def.beams || []) {
-    add(new Beam(sim, Object.assign({}, b, { px: gx(b.at[0]), py: gy(b.at[1]) - 0.18 })));
+    add(new Beam(sim, Object.assign({}, b, { px: gx(b.at[0]), py: gy(b.at[1]) })));
   }
   for (const p of def.pulleys || []) {
     add(new PulleyLift(sim, {

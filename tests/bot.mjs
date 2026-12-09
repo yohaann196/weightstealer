@@ -74,12 +74,12 @@ export function runBot(def, script, opts = {}) {
         for (let i = 0; i < 10; i++) tick(EMPTY_INPUT);
         break;
       }
-      case 'jumpTo': { // ['jumpTo', x, holdSeconds]
-        const hold = b != null ? b : 0.6; let t = 0; let left = false;
-        tick(mk({ jumpPressed: true, jumpHeld: true, right: a > p().x, left: a < p().x }));
+      case 'jumpTo': { // ['jumpTo', x, holdSeconds, delayBeforeMoving]
+        const hold = b != null ? b : 0.6; const delay = c || 0; let t = 0; let left = false;
+        tick(mk({ jumpPressed: true, jumpHeld: true, right: !delay && a > p().x, left: !delay && a < p().x }));
         while (true) {
-          const d = a - p().x;
-          tick(mk({ jumpHeld: t * DT < hold, right: d > 0.1, left: d < -0.1 }));
+          const d = a - p().x; const mv = t * DT >= delay;
+          tick(mk({ jumpHeld: t * DT < hold, right: mv && d > 0.1, left: mv && d < -0.1 }));
           t++;
           if (!p().grounded) left = true;
           if (left && p().grounded && t > 10) break;

@@ -1,5 +1,18 @@
 // Bot solutions: one per level. Each proves the level can be finished with
 // exactly the controls and rules the player has.
+// target helper: the nearest live entity of a type (optionally filtered)
+function nearest(type, filter) {
+  return (s) => {
+    let best = null, bd = Infinity;
+    for (const e of s.entities) {
+      if (!e.alive || (e.type !== type && e.kind !== type) || (filter && !filter(e))) continue;
+      const d = Math.hypot(e.x - s.player.x, e.y - s.player.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  };
+}
+
 export const SOLUTIONS = {
   '1-1': [
     ['walk', 8.8], ['jumpTo', 11.3], ['walk', 15.5],
@@ -94,6 +107,33 @@ export const SOLUTIONS = {
     ['jumpTo', 45.5], ['jump', 0, 0.8], ['heavy', 10],
     ['jumpTo', 48.8], ['walk', 52.5],
     ['until', (s) => s.player.y < 5 && s.player.grounded, 8],
+    ['exit'],
+  ],
+  '3-1': [
+    ['siphon', { near: [4, 8] }, 3], ['until', (s) => s.signal('A'), 4],
+    ['walk', 27], ['infuse', { near: [31, 8] }, 2], ['until', (s) => s.signal('B'), 4],
+    ['walk', 36.5], ['lighten', 2], ['jump', 0, 0.8], ['heavy', 2],
+    ['walk', 50], ['siphon', { near: [52, 8] }, 3], ['infuse', { near: [49, 8] }, 3],
+    ['until', (s) => s.signal('D'), 4],
+    ['exit'],
+  ],
+  '3-2': [
+    ['siphon', { near: [4, 14] }, 6], ['jumpTo', 6],
+    ['until', (s) => s.find('drone').some((d) => d.chasing), 6],
+    ['infuse', nearest('drone'), 3], ['wait', 1.2],
+    ['siphon', nearest('prop', (e) => e.kind === 'scrap'), 4],
+    ['walk', 8.6], ['jumpTo', 10.5, 0.6, 0.15], ['lighten', 2], ['jump', 0, 0.8], ['heavy', 2],
+    ['jumpTo', 12.5], ['push', 7.9], ['infuse', { near: [7, 14] }, 4], ['until', (s) => s.signal('A'), 4],
+    ['walk', 21],
+    ['until', (s) => s.find('drone').some((d) => d.chasing && Math.abs(d.x - s.player.x) < 4), 6],
+    ['infuse', nearest('drone'), 3], ['wait', 1.2], ['siphon', nearest('prop', (e) => e.kind === 'scrap'), 4],
+    ['walk', 28],
+    ['until', (s) => s.find('drone').some((d) => d.chasing && Math.abs(d.x - s.player.x) < 4), 6],
+    ['infuse', nearest('drone'), 3], ['wait', 1.2], ['siphon', nearest('prop', (e) => e.kind === 'scrap'), 4],
+    ['walk', 35],
+    ['until', (s) => s.find('drone').some((d) => d.chasing && Math.abs(d.x - s.player.x) < 4), 6],
+    ['infuse', nearest('drone'), 3], ['wait', 1.2], ['siphon', nearest('prop', (e) => e.kind === 'scrap'), 4],
+    ['walk', 43.5], ['heavy', 6], ['until', (s) => s.player.grounded && s.player.y < 3, 5],
     ['exit'],
   ],
 };
