@@ -1,7 +1,7 @@
 {
   "name": "weightstealer",
   "version": "1.0.0",
-  "description": "",
+  "description": "The Thief of Weight: a 2.5D physics puzzle-platformer about stealing and giving weight",
   "main": "index.js",
   "scripts": {
     "test": "node tests/run-levels.mjs",

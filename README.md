@@ -1,0 +1,57 @@
+# The Thief of Weight
+
+A 2.5D physics puzzle-platformer. The great conglomerates are harvesting the
+world's gravity for power, and the world is coming loose. You are Wren, a thief
+with the Tare: a device that steals weight from things and gives it to others.
+
+Make yourself light enough to ride an updraft. Make a feather heavy enough to
+break stone. Pin a warden to the floor. Balance enormous scales. Carry a
+mountain's heart in a pebble, and feed it to the machine that is eating the world.
+
+## Play
+
+Open `dist/thief-of-weight.html` in a modern browser. It is one self-contained
+file with no network access needed.
+
+| Action | Keyboard / mouse | Gamepad |
+| --- | --- | --- |
+| Move | A / D or arrow keys | Left stick |
+| Jump | Space, W or Up | A |
+| Steal weight (siphon) | Left mouse, J or Z | Right trigger |
+| Give weight (infuse) | Right mouse, K or X | Left trigger |
+| Lighten yourself (into the Tare) | Q | LB |
+| Make yourself heavier (from the Tare) | E | RB |
+| Aim the Tare | Mouse (or nearest target) | Right stick |
+| Swim in weightless fields | W A S D | Left stick |
+| Restart level / Menu | R / Esc | Back / Start |
+
+Your own weight changes how you move: light thieves jump high and drift, heavy
+ones barely jump but hold their ground and break things. The Tare stores
+stolen weight without it weighing on you.
+
+## Content
+
+Five chapters, 20 levels, plus a hidden plumb bob in every level:
+
+1. **Lowfall** – stealing, giving, plates, fragile floors, the first warden.
+2. **Ashgrave Quarry** – feathers that break stone, counterweight lifts, boulders.
+3. **The Mills of Meridian** – balance beams, leech drones, heft cannons.
+4. **The Unmoored Heights** – inverted, weightless and pulsing gravity; the Mountain's Heart.
+5. **The Extraction Spire** – intake vents, the Chairman's scale, and the Great Extractor.
+
+Progress, plumb bobs and settings save in the browser.
+
+## Development
+
+```bash
+npm install
+npm run build   # dist/game.js and the single-file dist/thief-of-weight.html
+npm test        # a headless bot completes every level with the real simulation
+```
+
+Other checks: `node tests/mechanics.mjs`, `node tests/smoke.mjs`, and the
+browser scripts in `tests/*.cjs` (screenshots, menu and boss-flow runs).
+
+Built with three.js (rendering), planck.js (physics) and esbuild. Sound and
+music are synthesized at runtime with the Web Audio API; textures are generated
+procedurally.
