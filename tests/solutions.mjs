@@ -183,4 +183,15 @@ export const SOLUTIONS = {
     ['walk', 50], ['siphon', { near: [51, 18] }, 5], ['infuse', { near: [45, 18], type: 'crate' }, 5],
     ['until', (s) => s.signal('A'), 4], ['jumpTo', 53], ['exit'],
   ],
+  '4-3': [
+    ['siphon', { near: [1, 29] }, 2], ['heavy', 2],
+    ['until', (s) => !s.zones[0].on, 5], ['walk', 14.6], ['until', (s) => s.zones[0].on, 5],
+    ['until', (s) => s.collected, 3], ['until', (s) => !s.zones[0].on && s.player.grounded && s.player.gdir > 0, 5],
+    ['walk', 19.3], ['until', (s) => s.zones[0].on, 5],
+    ['until', (s) => s.player.x > 20.8 && s.player.grounded, 3, { right: true }],
+    ['walk', 27.4], ['siphon', { near: [29, 8] }, 3], ['infuse', { near: [33, 8], type: 'crate' }, 3],
+    ['lighten', 1], ['infuse', { near: [33, 8], type: 'crate' }, 1],
+    ['until', (s) => s.zones[1].on === false, 6], ['jumpTo', 33], ['walk', 39.3],
+    ['until', (s) => s.find('door')[0].open > 0.95, 8], ['exit'],
+  ],
 };
