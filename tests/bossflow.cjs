@@ -35,6 +35,13 @@ const out = process.argv[2] || '.';
   if (btn) { await btn.click(); await page.waitForTimeout(4000); }
   await page.screenshot({ path: out + '/finale.png' });
   console.log('state', await page.evaluate(() => window.game.state));
+  // hold a key to skip the epilogue; the credits roll after it
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('Enter');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: out + '/credits.png' });
+  console.log('after skip', await page.evaluate(() => window.game.state));
   console.log(errors.join('\n') || 'no errors');
   await browser.close();
 })();
