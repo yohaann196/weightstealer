@@ -141,7 +141,7 @@ export class UI {
           if (isT) cls += ' target' + (sim.targetStatus !== 'ok' ? ' bad' : '');
           const icon = e.sealed ? '🔒' : e.w === 0 ? '◌' : '⬤';
           let txt = `<span style="font-size:8px;opacity:.8">${icon}</span>${e.w}`;
-          if (e.type === 'well') txt += `<span style="opacity:.6;font-weight:500">/${e.maxW}</span>`;
+          if (e.type === 'well' || e.type === 'throat') txt += `<span style="opacity:.6;font-weight:500">/${e.maxW}</span>`;
           if (e.type === 'drone') txt += `<span style="opacity:.7;font-weight:500;font-size:10px">&nbsp;lifts ${e.lift}</span>`;
           show(e, e.x, e.y + b.hh + 0.25, cls, txt);
         } else if (e.type === 'plate') {

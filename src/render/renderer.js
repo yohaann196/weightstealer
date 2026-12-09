@@ -366,6 +366,25 @@ export class GameRenderer {
         case 'gravityQuake':
           this.warp = 1; this.addShake(0.6);
           break;
+        case 'throatBurst': {
+          const col = e.core ? 0x8af0ff : HEFT;
+          for (let i = 0; i < (e.core ? 160 : 70); i++) {
+            const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * (e.core ? 12 : 7);
+            g.spawn({ x: e.x, y: e.y, z: (Math.random() - 0.5) * 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.8 + Math.random() * 0.8, size: 0.28, endSize: 0.05, color: i % 4 ? col : 0xffffff, drag: 1.6 });
+          }
+          for (let i = 0; i < 30; i++) sm.spawn({ x: e.x + (Math.random() - 0.5) * 2, y: e.y + (Math.random() - 0.5) * 2, z: (Math.random() - 0.5), vx: (Math.random() - 0.5) * 4, vy: Math.random() * 3, life: 1.8, size: 1, endSize: 3, color: 0x706050, alpha: 0.4, drag: 1.5 });
+          this.pulse = e.core ? 1 : 0.5; this.pulseColor = col;
+          this.addShake(e.core ? 1.2 : 0.7);
+          break;
+        }
+        case 'bossDown':
+          this.warp = 1;
+          this.addShake(1.2);
+          for (let i = 0; i < 120; i++) {
+            const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 10;
+            g.spawn({ x: e.x + (Math.random() - 0.5) * 8, y: e.y - 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.2 + Math.random(), size: 0.25, color: HEFT, drag: 1.2 });
+          }
+          break;
       }
     }
   }

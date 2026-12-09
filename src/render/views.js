@@ -743,6 +743,184 @@ class ZoneView {
 }
 
 // ---------------------------------------------------------------------------
+// Intake throats and the Extractor core: maws that swallow weight until they choke.
+class ThroatView {
+  constructor(e, ctx) {
+    const M = getMaterials();
+    this.core = e.core;
+    this.root = new THREE.Group();
+    this.root.position.set(e.x, e.y, 0);
+    this.fillMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: HEFT, emissiveIntensity: 0.3 });
+    if (!e.core) {
+      this.root.add(mesh(new THREE.BoxGeometry(1.0, 1.0, 1.8), M.darkIron));
+      const maw = new THREE.Group();
+      maw.position.z = 0.92;
+      maw.add(mesh(new THREE.TorusGeometry(0.36, 0.07, 8, 24), M.brass));
+      maw.add(mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: 0x050403 }), 0, 0, -0.01));
+      this.teeth = new THREE.Group();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const t = mesh(new THREE.ConeGeometry(0.05, 0.16, 4), M.iron, Math.cos(a) * 0.27, Math.sin(a) * 0.27, 0.02);
+        t.rotation.z = a + Math.PI / 2;
+        this.teeth.add(t);
+      }
+      maw.add(this.teeth);
+      this.glow = mesh(new THREE.CircleGeometry(0.2, 20), this.fillMat, 0, 0, 0.005);
+      maw.add(this.glow);
+      this.root.add(maw);
+      // gauge strip along the top
+      this.gauge = mesh(new THREE.BoxGeometry(0.8, 0.07, 0.05), this.fillMat, 0, 0.42, 0.92);
+      this.gauge.scale.x = 0.001;
+      this.root.add(this.gauge);
+    } else {
+      this.coreMat = new THREE.MeshStandardMaterial({ color: 0x0a2030, emissive: 0x8af0ff, emissiveIntensity: 1.6, roughness: 0.2, transparent: true, opacity: 0.92 });
+      this.orb = mesh(new THREE.IcosahedronGeometry(0.78, 2), this.coreMat);
+      this.root.add(this.orb);
+      this.rings = [];
+      for (let i = 0; i < 3; i++) {
+        const r = mesh(new THREE.TorusGeometry(0.98 + i * 0.12, 0.05, 6, 40), M.brass);
+        r.rotation.set(i * 1.1, i * 0.7, 0);
+        this.rings.push(r);
+        this.root.add(r);
+      }
+      for (const sx of [-1, 1]) this.root.add(mesh(new THREE.BoxGeometry(0.14, 2.1, 0.14), M.darkIron, sx * 1.02, 0, 0.6));
+    }
+    this.light = new THREE.PointLight(e.core ? 0x8af0ff : HEFT, e.core ? 6 : 1, e.core ? 12 : 4, 2);
+    this.light.position.set(0, 0, 1.2);
+    this.root.add(this.light);
+    ctx.scene.add(this.root);
+    this.t = Math.random() * 6;
+    this.acc = 0;
+  }
+  update(e, alpha, dt, ctx) {
+    this.t += dt;
+    const f = Math.min(1, e.w / e.need);
+    const flash = Math.max(0, e.flash || 0) * 4;
+    if (!this.core) {
+      this.teeth.rotation.z += dt * (0.6 + f * 6);
+      this.fillMat.emissiveIntensity = 0.3 + f * 3 + flash;
+      this.glow.scale.setScalar(0.4 + f * 0.8);
+      this.gauge.scale.x = Math.max(0.001, f);
+      this.gauge.position.x = -0.4 + f * 0.4;
+      this.light.intensity = 0.6 + f * 3 + flash;
+      this.root.position.x = e.x + (f > 0.6 ? (Math.random() - 0.5) * 0.04 * f : 0);
+    } else {
+      const hot = new THREE.Color(0x8af0ff).lerp(new THREE.Color(0xff7a2a), f);
+      this.coreMat.emissive.copy(hot);
+      this.coreMat.emissiveIntensity = 1.4 + f * 2.5 + flash + Math.sin(this.t * (3 + f * 12)) * 0.3;
+      this.light.color.copy(hot);
+      this.light.intensity = 5 + f * 8 + flash * 2;
+      this.orb.scale.setScalar(1 + Math.sin(this.t * 4) * 0.03 + f * 0.12);
+      this.rings.forEach((r, i) => { r.rotation.x += dt * (0.5 + i * 0.3) * (1 + f * 3); r.rotation.y += dt * (0.3 + i * 0.2); });
+    }
+    // the throat inhales: motes drift into it
+    this.acc += dt * (this.core ? 10 : 4);
+    while (this.acc > 1) {
+      this.acc -= 1;
+      const a = Math.random() * Math.PI * 2, r = this.core ? 2.6 : 1.6;
+      ctx.glow.spawn({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: 0.6, tx: e.x, ty: e.y, home: 3, life: 0.7, size: 0.09, endSize: 0.02, color: this.core ? 0x8af0ff : HEFT, alpha: 0.7 });
+    }
+  }
+  remove(ctx) { ctx.scene.remove(this.root); }
+}
+
+// The Great Extractor: rings turning in the dark, cannons on its flanks and a
+// beam of stolen weight pouring up into the sky.
+const BEAM_FRAG = `
+uniform float uTime; uniform float uPower; uniform vec3 uColor;
+varying vec2 vUv;
+void main(){
+  float edge = 1.0 - abs(vUv.x - 0.5) * 2.0;
+  float flow = 0.6 + 0.4 * sin(vUv.y * 40.0 - uTime * 9.0);
+  float a = pow(edge, 2.5) * flow * uPower * smoothstep(0.0, 0.08, vUv.y);
+  gl_FragColor = vec4(uColor * (0.8 + flow), a * 0.8);
+}`;
+class ExtractorView {
+  constructor(e, ctx) {
+    const M = getMaterials();
+    this.root = new THREE.Group();
+    this.root.position.set(e.x, e.y, 0);
+    this.rings = [];
+    const ringMats = [M.brass, M.darkIron, M.brass];
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const r = 3.6 + i * 1.5;
+      g.add(mesh(new THREE.TorusGeometry(r, 0.22 - i * 0.03, 8, 72), ringMats[i]));
+      // bolted segments and lights around each ring
+      const n = 10 + i * 4;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const b = mesh(new THREE.BoxGeometry(0.34, 0.5, 0.5), M.darkIron, Math.cos(a) * r, Math.sin(a) * r, 0);
+        b.rotation.z = a;
+        g.add(b);
+        if (k % 2 === 0) g.add(mesh(new THREE.SphereGeometry(0.09, 6, 6), M.heftGlow, Math.cos(a) * r, Math.sin(a) * r, 0.3));
+      }
+      g.position.z = -1.1 - i * 0.12;
+      this.rings.push(g);
+      this.root.add(g);
+    }
+    this.beamMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uPower: { value: 1 }, uColor: { value: new THREE.Color(0xffb347) } },
+      vertexShader: COLUMN_VERT, fragmentShader: BEAM_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 40), this.beamMat);
+    beam.position.set(0, 21, -1.3);
+    this.root.add(beam);
+    this.light = new THREE.PointLight(0xffb347, 30, 30, 1.6);
+    this.light.position.set(0, -3, 3);
+    this.root.add(this.light);
+    // flank cannons, piped back to the housing
+    this.cannons = e.emitters.map((em) => {
+      const g = new THREE.Group();
+      g.position.set(em.x - e.x, em.y - e.y, 0);
+      g.add(mesh(new THREE.SphereGeometry(0.55, 16, 12), M.darkIron));
+      const barrel = new THREE.Group();
+      barrel.add(mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.0, 12), M.iron, 0, 0.55, 0));
+      const chargeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: HEFT, emissiveIntensity: 0 });
+      barrel.add(mesh(new THREE.SphereGeometry(0.2, 10, 8), chargeMat, 0, 1.05, 0));
+      g.add(barrel);
+      const eye = mesh(new THREE.SphereGeometry(0.14, 8, 6), M.redGlow, 0, 0, 0.5);
+      g.add(eye);
+      // pipe from cannon up to the housing
+      const dx = 0 - (em.x - e.x), dy = -2.5 - (em.y - e.y);
+      const len = Math.hypot(dx, dy);
+      const pipe = mesh(new THREE.CylinderGeometry(0.16, 0.16, len, 8), M.darkIron, dx / 2, dy / 2, -0.6);
+      pipe.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+      g.add(pipe);
+      this.root.add(g);
+      return { g, barrel, chargeMat, em, ang: 0 };
+    });
+    ctx.scene.add(this.root);
+    this.t = 0; this.flicker = 0;
+  }
+  update(e, alpha, dt, ctx) {
+    this.t += dt;
+    const spin = e.spin;
+    this.rings.forEach((r, i) => { r.rotation.z += dt * spin * (i % 2 ? -0.25 : 0.18) * (1 + i * 0.3); });
+    let power = spin;
+    if (e.phase === 3) {
+      this.flicker += dt;
+      power = spin * (Math.random() < 0.3 ? 0.2 : 1);
+      if (Math.random() < dt * 20) ctx.glow.spawn({ x: e.x + (Math.random() - 0.5) * 12, y: e.y - 3 + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 6, life: 0.8, size: 0.2, color: HEFT, drag: 2 });
+    }
+    this.beamMat.uniforms.uTime.value = this.t;
+    this.beamMat.uniforms.uPower.value = power * (e.phase === 2 ? 1.4 : 1);
+    this.light.intensity = 10 + power * 25;
+    const p = ctx.sim && ctx.sim.player;
+    for (const c of this.cannons) {
+      const charging = e.aim === c.em;
+      c.chargeMat.emissiveIntensity = charging ? e.charge * e.charge * 6 : 0.2;
+      if (p) {
+        const target = Math.atan2(p.y - c.em.y, p.x - c.em.x) - Math.PI / 2;
+        c.ang = lerpAngle(c.ang, target, Math.min(1, dt * 5));
+        c.barrel.rotation.z = c.ang;
+      }
+    }
+  }
+  remove(ctx) { ctx.scene.remove(this.root); }
+}
+
+// ---------------------------------------------------------------------------
 const PORTAL_FRAG = `
 uniform float uTime; uniform vec3 uColor; uniform float uOpen;
 varying vec2 vUv;
@@ -964,5 +1142,5 @@ export const VIEW_TYPES = {
   player: PlayerView, prop: PropView, well: WellView, plate: PlateView, door: DoorView,
   fragile: FragileView, beam: BeamView, pulley: PulleyView, platform: PlatformView,
   vent: VentView, zone: ZoneView, exit: ExitView, collectible: CollectibleView,
-  turret: TurretView, warden: WardenView, drone: DroneView,
+  turret: TurretView, warden: WardenView, drone: DroneView, throat: ThroatView, extractor: ExtractorView,
 };

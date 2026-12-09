@@ -98,7 +98,7 @@ export default [
     ],
   },
   {
-    id: '5-3', name: 'The Great Extractor', interior: true, cameraDist: 27, reservoir: 30, boss: true,
+    id: '5-3', name: 'The Great Extractor', interior: true, cameraDist: 27, reservoir: 30,
     hint: 'You carry the Heart: thirty heft in your Tare. Choke the three intake throats with six each — one on the high left ledge (ride the left vent), one on the high right ledge (fall up the violet column), one under the cracked floor (stand on it heavy enough to break it). Then the core\'s shield opens: lighten yourself, ride the central intake up and pour in fourteen. Kell\'s cannons add weight with every hit — and his leeches drink from your Tare. Swat them heavy; their scrap gives it back.',
     map: [
       '############################################################',

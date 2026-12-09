@@ -190,6 +190,16 @@ export class Audio {
       case 'respawn': this.tone({ f: 330, f2: 990, type: 'sine', dur: 0.35, vol: 0.07, verb: 0.6 }); this.tone({ f: 1320, type: 'sine', dur: 0.2, vol: 0.03, t: 0.15, verb: 0.7 }); break;
       case 'tooHeavy': if (this.throttle('tooHeavy', 0.4)) this.tone({ f: 90, type: 'sine', dur: 0.2, vol: 0.12 }); break;
       case 'beamTilt': if (this.throttle('beam', 0.4)) { this.tone({ f: 70, type: 'triangle', dur: 0.4, vol: 0.15 }); this.noise({ dur: 0.3, vol: 0.08, f: 400 }); } break;
+      case 'throatBurst':
+        this.noise({ dur: 1.4, vol: 0.4, f: 1400, f2: 80, verb: 0.6 });
+        this.tone({ f: 110, f2: 30, type: 'sawtooth', dur: 1.2, vol: 0.18, filter: 700 });
+        [0, 4, 7].forEach((n, i) => this.tone({ f: NOTE(57 + n + (o.core ? 12 : 0)), type: 'triangle', dur: 1.2, vol: 0.06, t: 0.15 + i * 0.09, verb: 0.8 }));
+        break;
+      case 'bossDown':
+        this.noise({ dur: 3.5, vol: 0.45, f: 900, f2: 40, verb: 0.8 });
+        this.tone({ f: 80, f2: 20, type: 'sine', dur: 3.5, vol: 0.4 });
+        [0, 7, 12, 16, 19].forEach((n, i) => this.tone({ f: NOTE(48 + n), type: 'triangle', dur: 3.5, vol: 0.06, t: 0.8 + i * 0.25, verb: 0.9 }));
+        break;
       case 'quake': this.noise({ dur: 1.6, vol: 0.3, f: 200, f2: 60, verb: 0.5 }); this.tone({ f: 40, type: 'sine', dur: 1.5, vol: 0.35 }); break;
       case 'chapter': [0, 7, 12].forEach((n, i) => this.tone({ f: NOTE(55 + n), type: 'triangle', dur: 2.5, vol: 0.08, t: i * 0.2, verb: 0.8 })); break;
     }
@@ -216,6 +226,8 @@ export class Audio {
         case 'drain': this.play('drain'); break;
         case 'enemyDown': this.play('enemyDown'); break;
         case 'zoneOn': this.play('zone'); break;
+        case 'throatBurst': this.play('throatBurst', e); break;
+        case 'bossDown': this.play('bossDown', e); break;
         case 'respawn': this.tone({ f: 330, f2: 990, type: 'sine', dur: 0.35, vol: 0.07, verb: 0.6 }); this.tone({ f: 1320, type: 'sine', dur: 0.2, vol: 0.03, t: 0.15, verb: 0.7 }); break;
       case 'tooHeavy': this.play('tooHeavy'); break;
         case 'beamTilt': this.play('beamTilt'); break;
