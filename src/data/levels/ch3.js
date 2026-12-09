@@ -121,7 +121,7 @@ export default [
     ],
   },
   {
-    id: '3-4', name: 'The Great Balance', interior: true,
+    id: '3-4', name: 'The Great Balance', interior: true, cameraDist: 25,
     hint: 'The long arm is twice the short one, so the right pan needs just over half the ballast — 18 to tip it. Lighten the crate on the tower, push it into the right pan and fill it back up. The heftstone, the leeches\' wrecks and the cannon (stand on its plate) give you the rest.',
     map: [
       '########################################################',

@@ -32,8 +32,8 @@ const FINISH_SHADER = {
       col.b = texture2D(tDiffuse, uv - c * ca).b;
       col.a = 1.0;
       float v = smoothstep(0.85, 0.25, r * uVignette);
-      col.rgb *= mix(0.55, 1.0, v);
-      col.rgb += (hash(uv * 900.0 + uTime) - 0.5) * 0.025;
+      col.rgb *= mix(0.68, 1.0, v);
+      col.rgb += (hash(uv * 900.0 + uTime) - 0.5) * 0.008 * (0.4 + dot(col.rgb, vec3(0.33)));
       col.rgb = mix(col.rgb, uPulseColor, uPulse * smoothstep(0.2, 0.75, r));
       gl_FragColor = col;
     }`,
@@ -159,6 +159,37 @@ export class GameRenderer {
     this.glow.clear(); this.smoke.clear(); this.debris.clear();
   }
 
+  addLamps(sim, theme) {
+    // warm hanging lamps along the ceiling of interior levels
+    const H = sim.height, W = sim.width;
+    const solid = (c, r) => r < 0 || r >= H || c < 0 || c >= W || !!(sim.tiles[r] && sim.tiles[r][c]);
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: theme.accent, emissiveIntensity: 3 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, metalness: 0.7, roughness: 0.4 });
+    const bulbGeo = new THREE.SphereGeometry(0.16, 10, 8);
+    const capGeo = new THREE.ConeGeometry(0.34, 0.3, 10, 1, true);
+    let placed = 0;
+    for (let c = 4; c < W - 2 && placed < 8; c += 11) {
+      // find a ceiling: first empty tile below a solid one, scanning from the top
+      let r = 0;
+      while (r < H && solid(c, r)) r++;
+      if (r >= H - 3 || r === 0) continue;
+      let depth = 0;
+      while (r + depth < H && !solid(c, r + depth)) depth++;
+      if (depth < 4) continue;
+      const y = H - r - 0.9;
+      const lamp = new THREE.Group();
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 4), capMat);
+      cord.position.y = 0.5;
+      const cap = new THREE.Mesh(capGeo, capMat); cap.position.y = 0.12;
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      const light = new THREE.PointLight(theme.accent, 140, 24, 1.5);
+      lamp.add(cord, cap, bulb, light);
+      lamp.position.set(c + 0.5, y, 0.4);
+      this.levelGroup.add(lamp);
+      placed++;
+    }
+  }
+
   loadLevel(sim, def) {
     this.clearLevel();
     const theme = THEMES[def.theme] || THEMES.lowfall;
@@ -173,8 +204,16 @@ export class GameRenderer {
     this.sun.color.setHex(theme.sunColor);
     this.sun.intensity = theme.sunIntensity;
     this.sunDir = new THREE.Vector3(...theme.sunDir).normalize();
+    if (def.interior) {
+      // indoors the ceiling would shade everything: light from the front instead
+      this.sunDir = new THREE.Vector3(theme.sunDir[0] * 0.5, 0.42, 1.0).normalize();
+      this.hemi.intensity = theme.hemiIntensity * 1.45;
+      this.sun.intensity = theme.sunIntensity * 0.8;
+    }
     this.levelGroup = buildTerrain(sim, theme, def);
     this.scene.add(this.levelGroup);
+    if (def.interior) this.addLamps(sim, theme);
+    this.camDist = def.cameraDist || 18.5;
     this.backdrop = new Backdrop(this.scene, this.camera, theme, def, sim);
     this.debris.solid = makeSolidTest(sim);
     this.syncViews(sim);

@@ -522,10 +522,11 @@ class BeamView {
     }
     const hgt = Math.max(0.3, e.pivot.y - gy);
     this.support = new THREE.Group();
-    const leg = new THREE.BoxGeometry(0.2, hgt + 0.3, 0.2);
+    const leg = new THREE.BoxGeometry(0.3, hgt + 0.3, 0.3);
+    const spread = Math.min(0.22, 2.2 / Math.max(hgt, 1));
     for (const s of [-1, 1]) {
-      const l = mesh(leg, M.iron, s * hgt * 0.12, -hgt / 2, -0.7);
-      l.rotation.z = s * 0.22;
+      const l = mesh(leg, M.brass, s * hgt * spread * 0.5, -hgt / 2, -1.25);
+      l.rotation.z = s * spread;
       this.support.add(l);
     }
     const axle = mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.6, 14), M.brass, 0, 0, -0.3);
