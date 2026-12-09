@@ -170,7 +170,9 @@ class Game {
     const el = this.ui.screen(`<div class="roll">
       <h1>The Thief of Weight</h1>
       <div>a game about taking what is heavy, and giving it back</div>
-      <h3>Design, code, art &amp; sound</h3><div>Every model, texture, shader, tune and level built from scratch</div>
+      <h3>Design, code &amp; art</h3><div>Every model, texture, shader and level built from scratch</div>
+      <h3>Music</h3><div>Kevin MacLeod (incompetech.com)<br>"Teller of the Tales", "Night Cave", "Industrial Cinematic", "Ossuary 7 - Resolve", "Floating Cities", "Static Motion", "Clash Defiant", "Lasting Hope", "Dreams Become Real"<br><span style="opacity:.7">Licensed under Creative Commons: By Attribution 4.0<br>creativecommons.org/licenses/by/4.0</span></div>
+      <h3>Sound effects</h3><div>Kenney (kenney.nl) and the "75 CC0 breaking / falling / hit sfx" pack, via OpenGameArt.org — public domain (CC0)</div>
       <h3>Starring</h3><div>Wren — a thief<br>Tamsin Voss — an engineer with a conscience<br>Chairman Ordo Kell — a man who wanted the world to be lighter</div>
       <h3>Physics</h3><div>planck.js (Box2D)</div><h3>Rendering</h3><div>three.js</div>
       ${isEnding ? `<h3>Your journey</h3><div>Plumb bobs recovered: ${got} / ${total}<br>Falls, crushes and other misfortunes: ${this.save.deaths}</div>` : ''}
@@ -404,6 +406,13 @@ class Game {
     this.renderer.frame(sim, alpha, rdt, events);
     if (!this.settings.shake) this.renderer.shake = 0;
     if (this.state !== 'title' && this.state !== 'story' && this.state !== 'credits') this.audio.handleEvents(events);
+    // footsteps from the thief's stride
+    const pl = sim.player;
+    if (this.state === 'play' && pl && pl.alive && pl.grounded && pl.body && !pl.swimming) {
+      const v = pl.body.getLinearVelocity();
+      this.stride = (this.stride || 0) + Math.abs(v.x - (pl.ground ? pl.ground.vx || 0 : 0)) * dt;
+      if (this.stride > 1.25) { this.stride = 0; this.audio.footstep(pl.w); }
+    } else this.stride = 0.9;
     if (this.state === 'play' || this.state === 'paused' || this.state === 'transition') {
       this.ui.updateHud(sim);
       this.ui.updateLabels(sim, this.renderer);

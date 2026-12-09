@@ -10,8 +10,8 @@ mountain's heart in a pebble, and feed it to the machine that is eating the worl
 
 ## Play
 
-Open `dist/thief-of-weight.html` in a modern browser. It is one self-contained
-file with no network access needed.
+Open `index.html` (or the GitHub Pages site) in a modern browser. The game is
+bundled in `dist/`; music streams from `audio/music/`.
 
 | Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
@@ -52,6 +52,6 @@ npm test        # a headless bot completes every level with the real simulation
 Other checks: `node tests/mechanics.mjs`, `node tests/smoke.mjs`, and the
 browser scripts in `tests/*.cjs` (screenshots, menu and boss-flow runs).
 
-Built with three.js (rendering), planck.js (physics) and esbuild. Sound and
-music are synthesized at runtime with the Web Audio API; textures are generated
-procedurally.
+Built with three.js (rendering), planck.js (physics) and esbuild. Music by
+Kevin MacLeod (CC BY 4.0) and CC0 sound effects from Kenney and OpenGameArt; see
+CREDITS.md. Textures are generated procedurally.
