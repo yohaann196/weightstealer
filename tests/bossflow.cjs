@@ -9,7 +9,7 @@ const out = process.argv[2] || '.';
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto('file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.waitForTimeout(1500);
   const last = +(process.argv[3] || 19);
   const until = async (fn, ms = 60000) => { const t0 = Date.now(); while (!(await page.evaluate(fn))) { if (Date.now() - t0 > ms) throw new Error('timeout: ' + fn); await page.waitForTimeout(250); } };

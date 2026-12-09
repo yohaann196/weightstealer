@@ -8,7 +8,7 @@ const [out, level, x, y, wait] = process.argv.slice(2);
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.waitForTimeout(1500);
   await page.evaluate((i) => window.game.startLevel(+i, { skipIntro: true }), level);
   await page.waitForTimeout(800);

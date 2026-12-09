@@ -7,7 +7,7 @@ const path = require('path');
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(process.env.URL || 'file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto(process.env.URL || 'file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForTimeout(1500);

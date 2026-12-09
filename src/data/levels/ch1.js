@@ -21,7 +21,7 @@ export default [
     ],
     props: { C: [{ w: 9 }] },
     messages: [
-      { rect: [1, 0, 8, 10], lines: [[T, 'Wren? Can you hear me? Good. The Tare is on your wrist — whatever happens, don\'t take it off.'], [TIP, 'Move with [A] [D]. Jump with [Space].']] },
+      { rect: [1, 0, 8, 10], lines: [[T, 'Wren? It\'s Tamsin — I built the glove you just stole. Get it out of Lowfall and we can use it to stop them.'], [TIP, 'Move with [A] [D]. Jump with [Space].']] },
       { rect: [13, 0, 4, 10], lines: [[T, 'That crate weighs nine. You can push about four at your weight.'], [TIP, 'Point at it and hold [Left Mouse] to steal its weight into the Tare.']] },
       { rect: [19, 0, 4, 10], lines: [[T, 'Light enough? Push it against the wall. Then climb.']] },
       { rect: [30, 0, 4, 10], lines: [[W, 'Weight. Just another thing that belongs to someone else.'], [T, 'The way out is ahead. Keep moving.']] },

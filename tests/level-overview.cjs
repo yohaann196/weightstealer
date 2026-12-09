@@ -7,7 +7,7 @@ const out = process.argv[2] || '.';
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto('file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.waitForTimeout(1500);
   const n = await page.evaluate(() => window.__levels || 20);
   for (let i = 0; i < n; i++) {

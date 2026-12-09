@@ -206,3 +206,35 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #08060c; col
 #cutscene .cs-skip.show { opacity: 1; }
 #cutscene .cs-skip .bar { height: 2px; background: rgba(255,255,255,.15); margin-top: 6px; }
 #cutscene .cs-skip .bar div { height: 100%; width: 0; background: var(--amber); }
+
+/* ---- legibility: goal, hints, field guide ---- */
+#hud .lvgoal { margin-top: 8px; max-width: 360px; margin-left: auto; font: 14px/1.4 var(--serif); color: var(--ink); text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+#hud .lvgoal .k { font: 700 10px var(--sans); letter-spacing: 2px; text-transform: uppercase; color: var(--amber); margin-right: 4px; }
+#hud .hintbox { position: absolute; left: 22px; top: 150px; max-width: 330px; padding: 12px 16px; border-radius: 10px; background: rgba(16, 12, 10, 0.86); border: 1px solid rgba(255,179,71,0.35); font: 16px/1.5 var(--serif); color: var(--ink); box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+#hud .hintbox.hidden { display: none; }
+#hud .hintbox .k { font: 700 10px var(--sans); letter-spacing: 3px; text-transform: uppercase; color: var(--amber); margin-bottom: 4px; }
+#hud .hintbox .more { margin-top: 8px; font: 12px var(--sans); color: var(--ink-dim); }
+#hud kbd, #toast kbd, .guidecard kbd { font: 600 0.8em var(--sans); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; padding: 1px 6px; color: #fff; }
+#toast { width: max-content; max-width: min(540px, 60vw); text-align: center; line-height: 1.5; font-size: 17px; }
+.guidecard { max-width: 520px; text-align: left; }
+.guidecard .kick { font: 700 11px var(--sans); letter-spacing: 4px; text-transform: uppercase; color: var(--amber); }
+.guidecard h2 { margin: 6px 0 10px; }
+.guidecard .gbody { font: 18px/1.5 var(--serif); color: var(--ink); margin: 0 0 14px; }
+.guidecard .grule { font: 18px/1.5 var(--serif); color: #fff6e6; background: rgba(255,179,71,0.1); border-left: 3px solid var(--amber); padding: 10px 14px; border-radius: 4px; }
+.guidecard .gfoot { font: 15px/1.5 var(--serif); color: var(--ink-dim); margin: 12px 0 0; }
+.guidecard b { color: var(--amber); }
+.guidecard .menu { margin-top: 18px; align-items: flex-start; }
+.guidecard .gkeys { margin-top: 10px; font: 12px var(--sans); color: var(--ink-dim); }
+#labels .lbl.door { font-weight: 600; font-size: 12px; background: rgba(10, 10, 14, 0.8); }
+#labels .lbl .ok { color: #8fe08a; }
+#labels .lbl .no { color: #ff7a6a; }
+#labels .lbl .dim { opacity: 0.7; font-weight: 500; }
+#labels .lbl.warn { border-color: var(--red); color: #ffb0a0; }
+.guidelist { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 8px; max-height: 50vh; overflow: auto; margin: 10px 0; }
+.guidelist .btn { text-align: left; }
+.storypanel { max-width: 600px; text-align: left; }
+.storypanel p { font: 17px/1.55 var(--serif); color: var(--ink); }
+.storypanel .goal { font: 16px/1.5 var(--serif); background: rgba(255,179,71,0.1); border-left: 3px solid var(--amber); padding: 8px 12px; border-radius: 4px; color: #fff6e6; }
+.storypanel .cast { margin-top: 12px; }
+.storypanel .cast div { font: 15px/1.5 var(--serif); color: var(--ink-dim); margin: 4px 0; }
+.storypanel .cast b, .storypanel p b { color: var(--amber); }

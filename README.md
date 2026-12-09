@@ -23,11 +23,18 @@ bundled in `dist/`; music streams from `audio/music/`.
 | Make yourself heavier (from the Tare) | E | RB |
 | Aim the Tare | Mouse (or nearest target) | Right stick |
 | Swim in weightless fields | W A S D | Left stick |
+| Hint (a nudge, then the full solution) | H | — |
 | Restart level / Menu | R / Esc | Back / Start |
 
 Your own weight changes how you move: light thieves jump high and drift, heavy
 ones barely jump but hold their ground and break things. The Tare stores
 stolen weight without it weighing on you.
+
+The game explains itself as you go: each level shows its goal at the top
+right, a **field guide** card opens the first time you meet each new idea (and
+stays in the pause menu), doors say what opens them, and when something won't
+work — a crate too heavy to push, an updraft you're too heavy for — it tells
+you why. The pause menu also has **Story so far**.
 
 ## Content
 
@@ -57,6 +64,7 @@ npm test        # a headless bot completes every level with the real simulation
 
 Other checks: `node tests/mechanics.mjs`, `node tests/smoke.mjs`, `node tests/cutscenes.mjs`, and the
 browser scripts in `tests/*.cjs` (screenshots, menu and boss-flow runs).
+`node tests/guide-order.mjs` lists when each field-guide card first appears, `node tests/guide-flow.cjs` checks the new-player experience in a browser,
 `node tests/jitter.mjs all 8` replays every solution with randomised timing to catch fragile puzzles, and
 `node tests/rig-gallery/run.cjs out.png cells.json` renders character poses side by side.
 

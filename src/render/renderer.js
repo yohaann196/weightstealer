@@ -218,9 +218,69 @@ export class GameRenderer {
     this.backdrop = new Backdrop(this.scene, this.camera, theme, def, sim);
     this.debris.solid = makeSolidTest(sim);
     this.syncViews(sim);
+    this.buildWires(sim);
     const p = sim.player;
     this.cam.x = p.x; this.cam.y = p.y; this.cam.look = 0;
     this.snapCamera = true;
+  }
+
+  // Dotted lines from each plate or balance to the door it drives. They show
+  // faintly when you're near either end and flow toward the door when live.
+  buildWires(sim) {
+    if (this.wireGroup) { this.scene.remove(this.wireGroup); for (const w of this.wires) w.pts.geometry.dispose(); }
+    this.wires = [];
+    this.wireGroup = new THREE.Group();
+    this.levelGroup.add(this.wireGroup);
+    const tex = getTextures().dot;
+    const doors = sim.entities.filter((e) => e.type === 'door');
+    for (const src of sim.entities) {
+      let sigs = [];
+      let sx, sy;
+      if (src.type === 'plate') { sigs = [src.signal]; sx = src.x; sy = src.y + (src.ceiling ? -0.1 : 0.1); }
+      else if (src.type === 'beam') { sigs = Object.values(src.signals || {}); sx = src.pivot.x; sy = src.pivot.y; }
+      else continue;
+      for (const d of doors) {
+        if (!sigs.includes(d.signal)) continue;
+        // run along the floor like a cable, then up into the door's foot
+        const footY = d.vertical ? d.cy - d.hh + 0.15 : d.cy;
+        const path = [[sx, sy], [d.cx, sy], [d.cx, footY]];
+        const L = Math.abs(d.cx - sx) + Math.abs(footY - sy);
+        const n = Math.max(4, Math.round(L / 0.4));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        const mat = new THREE.PointsMaterial({ map: tex, size: 0.85, color: signalColor(d.signal), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+        const pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false;
+        this.wireGroup.add(pts);
+        this.wires.push({ src, door: d, sx, sy, n, pts, a: 0, flow: 0, path, L });
+      }
+    }
+  }
+  updateWires(sim, dt) {
+    if (!this.wires) return;
+    const p = sim.player;
+    for (const w of this.wires) {
+      const live = w.src.type === 'plate' ? w.src.active : (sim.signal ? sim.signal(w.door.signal) : false);
+      const close = p && p.alive && (Math.hypot(p.x - w.sx, p.y - w.sy) < 7 || Math.hypot(p.x - w.door.cx, p.y - w.door.cy) < 6);
+      const reading = w.src.type === 'plate' && w.src.reading > 0;
+      const want = this.cinematic ? 0 : live ? 1 : close || reading ? 0.7 : 0;
+      w.a += (want - w.a) * Math.min(1, dt * 4);
+      w.pts.material.opacity = w.a;
+      w.pts.visible = w.a > 0.01;
+      if (!w.pts.visible) continue;
+      w.flow = (w.flow + dt * (live ? 1.6 : 0.35)) % 1;
+      const pos = w.pts.geometry.attributes.position;
+      const [a, b, c] = w.path;
+      const l1 = Math.abs(b[0] - a[0]);
+      for (let i = 0; i < w.n; i++) {
+        const d = ((i + w.flow) / w.n) * w.L;
+        let x, y;
+        if (d <= l1) { x = a[0] + Math.sign(b[0] - a[0]) * d; y = a[1]; }
+        else { x = b[0]; y = b[1] + Math.sign(c[1] - b[1]) * (d - l1); }
+        pos.setXYZ(i, x, y + 0.1, 1.02);
+      }
+      pos.needsUpdate = true;
+    }
   }
 
   syncViews(sim) {
@@ -563,6 +623,7 @@ export class GameRenderer {
     this.updateBolts(sim, alpha);
     this.updateReticle(sim, dt);
     this.updateBeamStream(sim, dt);
+    this.updateWires(sim, dt);
     this.updateCamera(sim, dt);
     if (this.backdrop) this.backdrop.update(dt, this.smoke);
     // ambient motes drifting through the scene

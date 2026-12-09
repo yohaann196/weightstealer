@@ -9,7 +9,7 @@ const level = +(process.argv[3] || 0);
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.waitForTimeout(1500);
   await page.evaluate((i) => { const g = window.game; g.startLevel(i, { skipIntro: true }); g.ui.clearDialog(); }, level);
   await page.waitForTimeout(600);

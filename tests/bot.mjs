@@ -28,6 +28,7 @@ export function runBot(def, script, opts = {}) {
   const tick = (inp) => {
     sim.step(inp);
     steps++;
+    if (opts.onTick) opts.onTick(sim);
     for (const e of sim.drainEvents()) {
       if (e.type === 'death') log.push(`DEATH (${e.cause}) at ${e.x.toFixed(1)},${e.y.toFixed(1)} t=${sim.time.toFixed(2)}`);
       if (e.type === 'fail' && opts.verbose) log.push(`fail ${e.reason}`);

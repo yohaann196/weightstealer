@@ -6,25 +6,29 @@ import { UI } from './ui/ui.js';
 import { LevelSim, EMPTY_INPUT } from './sim/sim.js';
 import { DT } from './sim/constants.js';
 import { LEVELS, levelIndex } from './data/levels.js';
-import { CHAPTERS } from './data/story.js';
+import { CHAPTERS, CAST } from './data/story.js';
+import { GUIDE, GUIDE_BY_ID, guideDue } from './data/guide.js';
+import { GOALS } from './data/goals.js';
 import { Cutscene } from './cutscene/cutscene.js';
 import { CUTSCENES, CHAPTER_CUTSCENE } from './data/cutscenes.js';
 
 const SAVE_KEY = 'thief-of-weight-save-v1';
-const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.8, quality: 'high', shake: true, labels: 'near', showKeys: true };
+const DEFAULT_SETTINGS = { music: 0.6, sfx: 0.8, quality: 'high', shake: true, labels: 'near', showKeys: true, tutorial: true };
 
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (s && typeof s === 'object') return Object.assign({ reached: 0, done: {}, settings: {}, deaths: 0, seenIntro: {} }, s);
+    if (s && typeof s === 'object') return Object.assign({ reached: 0, done: {}, settings: {}, deaths: 0, seenIntro: {}, guide: {} }, s);
   } catch (e) { /* ignore corrupt saves */ }
-  return { reached: 0, done: {}, settings: {}, deaths: 0, seenIntro: {} };
+  return { reached: 0, done: {}, settings: {}, deaths: 0, seenIntro: {}, guide: {} };
 }
 
 class Game {
   constructor() {
     this.save = loadSave();
     this.settings = Object.assign({}, DEFAULT_SETTINGS, this.save.settings);
+    // automated runs skip the field-guide interruptions
+    if (/[?&]noguide\b/.test(location.search)) this.settings.tutorial = false;
     this.renderer = new GameRenderer(document.getElementById('view'));
     this.audio = new Audio();
     this.input = new Input(document.getElementById('app'));
@@ -133,6 +137,7 @@ class Game {
       <div class="setting"><span>Weight labels</span><select id="sL"><option value="near">Nearby objects</option><option value="all">All objects</option><option value="off">Off</option></select><span></span></div>
       <div class="setting"><span>Screen shake</span><select id="sS"><option value="1">On</option><option value="0">Off</option></select><span></span></div>
       <div class="setting"><span>Control hints</span><select id="sK"><option value="1">Shown</option><option value="0">Hidden</option></select><span></span></div>
+      <div class="setting"><span>Field guide cards</span><select id="sT"><option value="1">Show new ideas</option><option value="0">Don't interrupt</option></select><span></span></div>
       <h2 style="font-size:20px;margin-top:26px">Controls</h2>
       <div class="controls-table">
         <span class="h">Action</span><span class="h">Keyboard &amp; mouse</span><span class="h">Gamepad</span>
@@ -142,6 +147,7 @@ class Game {
         <span>Give weight</span><span><b>Right mouse</b> (or <b>K</b>)</span><span><b>LT</b> + aim right stick</span>
         <span>Lighten yourself</span><span><b>Q</b></span><span><b>LB</b></span>
         <span>Make yourself heavier</span><span><b>E</b></span><span><b>RB</b></span>
+        <span>Hint (nudge, then solution)</span><span><b>H</b></span><span>—</span>
         <span>Restart level</span><span><b>R</b></span><span><b>Select</b></span>
         <span>Pause</span><span><b>Esc</b> / <b>P</b></span><span><b>Start</b></span>
       </div>
@@ -153,6 +159,8 @@ class Game {
     el.querySelector('#sL').value = s.labels;
     el.querySelector('#sS').value = s.shake ? '1' : '0';
     el.querySelector('#sK').value = s.showKeys === false ? '0' : '1';
+    el.querySelector('#sT').value = s.tutorial === false ? '0' : '1';
+    el.querySelector('#sT').addEventListener('change', (e) => { s.tutorial = e.target.value === '1'; });
     el.querySelector('#sMusic').addEventListener('input', (e) => { s.music = +e.target.value; el.querySelector('#vMusic').textContent = Math.round(s.music * 100); this.applySettings(); });
     el.querySelector('#sSfx').addEventListener('input', (e) => { s.sfx = +e.target.value; el.querySelector('#vSfx').textContent = Math.round(s.sfx * 100); this.applySettings(); this.audio.play('siphon'); });
     el.querySelector('#sQ').addEventListener('change', (e) => { s.quality = e.target.value; this.applySettings(); });
@@ -164,7 +172,7 @@ class Game {
       '#bBack': done,
       '#bReset': () => {
         if (!confirm('Erase all progress and collected plumb bobs?')) return;
-        this.save = { reached: 0, done: {}, settings: this.settings, deaths: 0, seenIntro: {} };
+        this.save = { reached: 0, done: {}, settings: this.settings, deaths: 0, seenIntro: {}, guide: {} };
         this.persist();
         this.showTitle();
       },
@@ -240,7 +248,12 @@ class Game {
     this.sim = new LevelSim(def);
     this.renderer.focus = null;
     this.renderer.loadLevel(this.sim, def);
-    this.ui.setHudLevel(def, ch);
+    this.ui.setHudLevel(def, ch, GOALS[def.id]);
+    // glass tiles, for the field guide
+    const H = def.map.length;
+    this.glassTiles = [];
+    def.map.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === 'g') this.glassTiles.push([c + 0.5, H - r - 0.5]); });
+    this.guideT = 0;
     this.ui.showHud(true);
     this.audio.playSong(def.music || ch.music);
     this.audio.setMuffled(false);
@@ -266,17 +279,77 @@ class Game {
       <button class="btn primary" id="bRes">Resume</button>
       <button class="btn" id="bRestart">Restart level</button>
       <button class="btn" id="bHint">Hint</button>
-      <div id="hintText" class="hidden" style="max-width:340px;font:16px/1.5 var(--serif);color:var(--ink);padding:6px 4px 10px;"></div>
+      <div id="hintText" class="hidden" style="max-width:380px;font:16px/1.5 var(--serif);color:var(--ink);padding:6px 4px 10px;"></div>
+      <button class="btn" id="bGuide">Field guide</button>
+      <button class="btn" id="bStory">Story so far</button>
       <button class="btn" id="bSet">Settings &amp; controls</button>
       <button class="btn" id="bQuit">Quit to title</button></div></div>`, 'pause');
     this.ui.bind(el, {
       '#bRes': () => this.resume(),
       '#bRestart': () => { this.ui.hideScreens(); this.audio.setMuffled(false); this.restartLevel(); },
-      '#bHint': () => { const h = el.querySelector('#hintText'); h.textContent = def.hint || 'Look at what weighs what. Everything here can be made heavier or lighter.'; h.classList.remove('hidden'); },
+      '#bHint': () => {
+        const h = el.querySelector('#hintText');
+        const g = GOALS[def.id];
+        const shown = !h.classList.contains('hidden');
+        h.innerHTML = g && !shown ? `<b style="color:var(--amber)">Nudge:</b> ${g.nudge.replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>')}<br><span style="font-size:13px;opacity:.7">Press Hint again for the full solution.</span>` : (def.hint || 'Look at what weighs what.');
+        h.classList.remove('hidden');
+      },
+      '#bGuide': () => this.showGuideList(() => { this.state = 'play'; this.pause(); }),
+      '#bStory': () => this.showStory(() => { this.state = 'play'; this.pause(); }),
       '#bSet': () => this.showSettings(() => { this.state = 'play'; this.pause(); }),
       '#bQuit': () => { this.audio.setMuffled(false); document.getElementById('app').classList.remove('playing'); this.showTitle(); },
     });
     this.backAction = () => this.resume();
+  }
+  // ------------------------------------------------------------------ field guide
+  showGuide(g) {
+    this.save.guide[g.id] = 1;
+    this.persist();
+    this.state = 'guide';
+    document.getElementById('app').classList.remove('playing');
+    this.input.clearAll();
+    this.audio.play('uiSelect');
+    const el = this.ui.guideCard(g);
+    const close = () => this.closeGuide();
+    this.ui.bind(el, { '#bGot': close });
+    this.backAction = close;
+    this.guideOpenedAt = performance.now();
+  }
+  closeGuide() {
+    if (this.state !== 'guide') return;
+    if (performance.now() - this.guideOpenedAt < 350) return; // don't skip it by accident
+    this.ui.hideScreens();
+    this.state = 'play';
+    this.input.clearAll();
+    document.getElementById('app').classList.add('playing');
+  }
+  showGuideList(back) {
+    const seen = GUIDE.filter((g) => this.save.guide[g.id]);
+    const el = this.ui.screen(`<div class="panel" style="min-width:520px"><h2>Field guide</h2>
+      ${seen.length ? `<div class="guidelist">${seen.map((g) => `<button class="btn small" data-g="${g.id}">${g.title}</button>`).join('')}</div>` : '<p style="text-align:center">Nothing here yet.</p>'}
+      <div class="menu"><button class="btn primary" id="bBack">Back</button></div></div>`, 'guidelist');
+    el.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => {
+      this.audio.play('uiSelect');
+      const card = this.ui.guideCard(GUIDE_BY_ID[b.dataset.g], { browse: true });
+      const ret = () => this.showGuideList(back);
+      this.ui.bind(card, { '#bGot': ret });
+      this.backAction = ret;
+    }));
+    this.ui.bind(el, { '#bBack': back });
+    this.backAction = back;
+  }
+  showStory(back) {
+    const def = LEVELS[this.levelIdx];
+    const ch = this.chapterOf(def);
+    const g = GOALS[def.id];
+    const el = this.ui.screen(`<div class="panel storypanel"><h2>Story so far</h2>
+      <div style="font:700 11px var(--sans);letter-spacing:3px;text-transform:uppercase;color:var(--amber)">Chapter ${ch.n} · ${ch.title}</div>
+      <p>${ch.recap}</p>
+      <div class="goal"><b>Now:</b> ${ch.goal}${g ? `<br><b>This level:</b> ${g.goal}` : ''}</div>
+      <div class="cast">${CAST.filter((c) => c.from <= ch.n).map((c) => `<div><b>${c.name}</b> — ${c.about}</div>`).join('')}</div>
+      <div class="menu" style="margin-top:16px"><button class="btn primary" id="bBack">Back</button></div></div>`, 'story');
+    this.ui.bind(el, { '#bBack': back });
+    this.backAction = back;
   }
   resume() {
     this.ui.hideScreens();
@@ -330,6 +403,9 @@ class Game {
         if (code === 'Escape' || code === 'KeyP') this.pause();
         else if (code === 'KeyR') this.restartLevel();
         else if (code === 'Enter') this.ui.skipLine();
+        else if (code === 'KeyH') this.ui.cycleHint(LEVELS[this.levelIdx], GOALS[LEVELS[this.levelIdx].id]);
+      } else if (this.state === 'guide') {
+        if (code === 'Space' || code === 'Enter' || code === 'Escape') this.closeGuide();
       } else if (this.state === 'paused' || this.state === 'complete' || this.state === 'title' || this.state === 'credits') {
         if (code === 'Escape' && this.backAction && this.state !== 'title') this.backAction();
         if (code === 'ArrowDown') this.ui.moveFocus(1);
@@ -339,6 +415,8 @@ class Game {
       if (this.state === 'play') {
         if (code === 'start') this.pause();
         else if (code === 'select') this.restartLevel();
+      } else if (this.state === 'guide') {
+        if (code === 'confirm' || code === 'back' || code === 'start') this.closeGuide();
       } else if (this.state === 'cutscene' || this.state === 'transition-cs') {
         // held buttons skip; handled by the cutscene
       } else {
@@ -385,13 +463,15 @@ class Game {
     for (const e of events) {
       if (e.type === 'message' && this.state === 'play') this.ui.say(e.msg.lines);
       if (e.type === 'fail' && this.state === 'play') this.ui.failToast(e.reason);
-      if (e.type === 'tooHeavy' && this.state === 'play') this.ui.toast('Too heavy to jump');
+      if (e.type === 'tooHeavy' && this.state === 'play') this.ui.toast('Too heavy to jump at weight 7 or more — press [Q] to lighten yourself', 2600);
+      if (e.type === 'stall' && this.state === 'play' && e.heavy) this.ui.toast(`Too heavy to push: it weighs ${e.w}, and at weight ${e.you} you can shove about ${e.you + 1}.<br>Steal some of its weight, or make yourself heavier.`, 3400);
       if (e.type === 'pickup') this.ui.toast('◆ Plumb bob recovered');
       if (e.type === 'drain' && this.state === 'play') this.ui.toast('A leech drone is draining your heft!');
     }
     if (this.state === 'title') events = events.filter((e) => !['message', 'fail'].includes(e.type));
-    const alpha = this.state === 'paused' || this.state === 'credits' ? 1 : this.acc / DT;
-    const rdt = this.state === 'paused' ? 0 : dt;
+    const frozen = this.state === 'paused' || this.state === 'guide';
+    const alpha = frozen || this.state === 'credits' ? 1 : this.acc / DT;
+    const rdt = frozen ? 0 : dt;
     this.renderer.frame(sim, alpha, rdt, events);
     if (!this.settings.shake) this.renderer.shake = 0;
     if (this.state !== 'title' && this.state !== 'credits') this.audio.handleEvents(events);
@@ -402,7 +482,16 @@ class Game {
       if ((this.state === 'play' || this.state === 'cutscene') && pl && pl.alive && pl.grounded && !pl.swimming) this.audio.footstep(pl.w);
       this.lastSteps = steps;
     }
-    if (this.state === 'play' || this.state === 'paused' || this.state === 'transition') {
+    // a new idea in view? explain it once
+    if (this.state === 'play' && this.settings.tutorial !== false) {
+      this.guideT = (this.guideT || 0) + dt;
+      if (this.guideT > 0.25 && sim.time > 0.8) {
+        this.guideT = 0;
+        const g = guideDue(sim, LEVELS[this.levelIdx], this.save.guide, this.glassTiles);
+        if (g) this.showGuide(g);
+      }
+    }
+    if (this.state === 'play' || this.state === 'paused' || this.state === 'transition' || this.state === 'guide') {
       this.ui.updateHud(sim);
       this.ui.updateLabels(sim, this.renderer);
       this.ui.updateDialog(this.state === 'play' ? dt : 0, this.audio);

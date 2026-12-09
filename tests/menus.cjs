@@ -8,7 +8,7 @@ const out = process.argv[2] || '.';
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: out + '/m-title.png' });
   await page.evaluate(() => { const g = window.game; g.save.reached = 19; g.showChapters(); });

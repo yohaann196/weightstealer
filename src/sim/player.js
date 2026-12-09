@@ -140,6 +140,7 @@ export class Player extends Entity {
 
     const g = groundCheck(b, this.gdir);
     this.pushDir = 0;
+    let pushed = null;
     for (let ce = b.getContactList(); ce; ce = ce.next) {
       const c = ce.contact;
       if (!c.isTouching() || c.getFixtureA().isSensor() || c.getFixtureB().isSensor()) continue;
@@ -149,8 +150,18 @@ export class Player extends Entity {
       if (!wm) continue;
       let nx = wm.normal.x;
       if (c.getFixtureA().getBody() === b) nx = -nx;
-      if (nx < -0.7) this.pushDir = 1; else if (nx > 0.7) this.pushDir = -1;
+      if (nx < -0.7) { this.pushDir = 1; pushed = other.getUserData(); } else if (nx > 0.7) { this.pushDir = -1; pushed = other.getUserData(); }
     }
+    // Leaning on something that will not budge: tell the player why.
+    const gvx0 = g ? g.vx || 0 : 0;
+    if (this.grounded && this.moveX && this.pushDir === this.moveX && pushed && pushed.weighable && Math.abs(v.x - gvx0) < 0.35) {
+      this.stallT = (this.stallT || 0) + dt;
+      if (this.stallT > 0.6 && !(this.stallCd > 0)) {
+        s.emit({ type: 'stall', id: pushed.id, x: pushed.x, y: pushed.y, w: pushed.w, you: this.w, heavy: pushed.w > this.w + 1, kind: pushed.type });
+        this.stallCd = 3;
+      }
+    } else this.stallT = 0;
+    if (this.stallCd > 0) this.stallCd -= dt;
     const wasGrounded = this.grounded;
     this.grounded = !!g && this.gfactor !== 0 && this.w > 0;
     this.ground = g;

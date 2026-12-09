@@ -5,16 +5,16 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 const FAIL_TEXT = {
-  sealed: 'Sealed — the Consortium locked its weight in',
-  empty: 'Nothing left to take',
-  full: 'Your Tare is full',
-  noheft: 'Your Tare is empty',
-  max: 'It cannot hold any more',
-  selfEmpty: 'The Tare won\'t take your last ounce — you\'d drift away',
-  selfMax: 'You cannot carry any more weight',
-  notarget: 'Nothing to aim at',
-  range: 'Out of reach',
-  blocked: 'Something is in the way',
+  sealed: 'Sealed — its weight can\'t be touched',
+  empty: 'Nothing left to take — it weighs 0',
+  full: 'Your Tare is full — give some weight away first',
+  noheft: 'Your Tare is empty — steal some weight first',
+  max: 'It can\'t hold any more weight',
+  selfEmpty: 'The Tare won\'t take your last 1 — at 0 you\'d float away',
+  selfMax: 'You can\'t carry any more weight',
+  notarget: 'Nothing to aim at — point at something with a number',
+  range: 'Out of reach — get closer',
+  blocked: 'Something is in the way — the Tare needs a clear line (glass is fine)',
 };
 
 const KEY_HTML = (s) => s.replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
@@ -48,24 +48,29 @@ export class UI {
           <div><div class="cap">Your weight</div><div class="state" id="hState">Steady</div></div>
         </div>
         <div class="res">
-          <div class="cap">Tare — stolen heft <span class="resnum" id="hResNum"></span></div>
+          <div class="cap">Tare — stored weight <span class="resnum" id="hResNum"></span></div>
           <div class="pips" id="hPips"></div>
           <div class="bar hidden" id="hBar"><div></div></div>
         </div>
       </div>
-      <div class="topright"><div class="lvname" id="hName"></div><div class="lvsub" id="hSub"></div></div>
+      <div class="topright"><div class="lvname" id="hName"></div><div class="lvsub" id="hSub"></div><div class="lvgoal" id="hGoal"></div></div>
+      <div class="hintbox hidden" id="hHint"></div>
       <div class="keys" id="hKeys"></div>`;
     this.hSelf = $('#hSelf'); this.hState = $('#hState'); this.hPips = $('#hPips'); this.hBar = $('#hBar');
     this.hResNum = $('#hResNum'); this.hName = $('#hName'); this.hSub = $('#hSub'); this.hKeys = $('#hKeys');
+    this.hGoal = $('#hGoal'); this.hHint = $('#hHint');
   }
-  setHudLevel(def, chapter) {
+  setHudLevel(def, chapter, goal) {
+    this.hGoal.innerHTML = goal ? `<span class="k">Goal</span> ${KEY_HTML(goal.goal)}` : '';
+    this.hintStage = 0;
+    this.hHint.classList.add('hidden');
     this.hName.innerHTML = def.name + `<span class="bob" id="hBob" title="Plumb bob">◆</span>`;
     this.hSub.textContent = `${def.id} · ${chapter.title}`;
     this.hBob = $('#hBob');
     this.hBob.classList.toggle('hidden', !def.map.some((r) => r.includes('*')));
     this.lastRes = -1; this.lastCap = -1;
     this.hKeys.innerHTML = this.game.settings.showKeys === false ? '' :
-      `<b>A</b><b>D</b> move · <b>Space</b> jump · <b>LMB</b> steal · <b>RMB</b> give · <b>Q</b> lighten self · <b>E</b> heavier · <b>R</b> restart · <b>Esc</b> menu`;
+      `<b>A</b><b>D</b> move · <b>Space</b> jump · <b>LMB</b> steal weight · <b>RMB</b> give weight · <b>Q</b> you → Tare · <b>E</b> Tare → you · <b>H</b> hint · <b>R</b> restart · <b>Esc</b> menu`;
   }
   updateHud(sim) {
     const p = sim.player;
@@ -107,6 +112,35 @@ export class UI {
     if (this.hBob) this.hBob.classList.toggle('got', sim.collected);
   }
   showHud(on) { this.hud.classList.toggle('hidden', !on); this.labelsEl.classList.toggle('hidden', !on); }
+
+  // [H]: a nudge first, then the full solution, then hide.
+  cycleHint(def, goal) {
+    this.hintStage = ((this.hintStage || 0) + 1) % 3;
+    const el = this.hHint;
+    if (this.hintStage === 0) { el.classList.add('hidden'); return; }
+    const nudge = goal && goal.nudge;
+    if (this.hintStage === 1 && nudge) {
+      el.innerHTML = `<div class="k">Nudge</div>${KEY_HTML(nudge)}<div class="more"><kbd>H</kbd> again for the full solution</div>`;
+    } else {
+      this.hintStage = 2;
+      el.innerHTML = `<div class="k">Solution</div>${KEY_HTML(def.hint || 'Look at what weighs what.')}<div class="more"><kbd>H</kbd> to hide</div>`;
+    }
+    el.classList.remove('hidden');
+  }
+
+  // A field-guide card: one idea, one rule.
+  guideCard(g, opts = {}) {
+    const el = this.screen(`<div class="panel guidecard">
+      <div class="kick">${opts.browse ? 'Field guide' : 'New · Field guide'}</div>
+      <h2>${g.title}</h2>
+      <p class="gbody">${KEY_HTML(g.body)}</p>
+      <div class="grule">${KEY_HTML(g.rule)}</div>
+      ${g.foot ? `<p class="gfoot">${KEY_HTML(g.foot)}</p>` : ''}
+      <div class="menu"><button class="btn primary" id="bGot">${opts.browse ? 'Back' : 'Got it'}</button></div>
+      ${opts.browse ? '' : '<div class="gkeys"><kbd>Space</kbd> / <kbd>Enter</kbd> to continue · these cards are kept in the pause menu</div>'}
+    </div>`, 'guide', 'dim');
+    return el;
+  }
 
   // ---------------------------------------------------------------- labels
   updateLabels(sim, renderer) {
@@ -152,14 +186,25 @@ export class UI {
           show(e, e.x, e.y + (e.ceiling ? -0.45 : 0.45), 'plate' + (e.active ? ' on' : ''), txt, (el) => { el.style.borderColor = col; });
         } else if (e.type === 'fragile') {
           if (!near(e, 14)) continue;
-          show(e, e.x, e.y + e.hh + 0.2, 'fragile', `${e.reinforced ? '⛨' : '⚠'} holds ${e.strength}`);
+          const bearing = Math.round(e.load || 0);
+          const tip = bearing > 0 ? ` <span class="dim">· bearing ${bearing}</span>` : '';
+          show(e, e.x, e.y + e.hh + 0.2, 'fragile' + (bearing > e.strength - 1 && bearing > 0 ? ' warn' : ''), `${e.reinforced ? '⛨' : '⚠'} holds ${e.strength}${tip}`);
         } else if (e.type === 'zone') {
           if (!near(e, 20)) continue;
           const t = e.mode === 'null' ? 'NO GRAVITY' : e.mode === 'invert' ? 'INVERTED' : 'HEAVY GRAVITY';
           show(e, e.x, e.y1 - 0.2, 'zone', e.on ? t : `${t} · off`);
         } else if (e.type === 'vent') {
           if (!near(e, 12)) continue;
-          show(e, e.x, e.y0 + 0.6, 'fragile', `↑ lifts under ${Math.ceil(e.strength)}`);
+          const maxW = Math.ceil(e.strength) - 1;
+          const inside = p && p.x > e.x0 - 1.5 && p.x < e.x1 + 1.5;
+          const you = inside && p ? (p.w <= maxW ? ` <span class="ok">· you ${p.w} ✓</span>` : ` <span class="no">· you ${p.w} ✗</span>`) : '';
+          show(e, e.x, e.y0 + 0.6, 'fragile', `↑ lifts weight ${maxW} or less${e.on ? '' : ' · off'}${you}`);
+        } else if (e.type === 'door') {
+          if (e.isOpen || !near(e, 9)) continue;
+          const req = this.doorNeeds(sim, e);
+          if (!req) continue;
+          const col = hex(signalColor(e.signal));
+          show(e, e.cx, e.cy, 'door', `<span style="color:${col}">opens:</span> ${req}`, (el) => { el.style.borderColor = col; });
         } else if (e.type === 'beam') {
           if (!near(e, 16)) continue;
           const sig = e.signals.level || e.signals.left || e.signals.right;
@@ -171,6 +216,22 @@ export class UI {
       }
     }
     for (const [k, el] of this.labelMap) if (!seen.has(k)) { el.remove(); this.labelMap.delete(k); }
+  }
+  // What a closed door is waiting for, in words.
+  doorNeeds(sim, door) {
+    const parts = [];
+    for (const e of sim.entities) {
+      if (!e.alive) continue;
+      if (e.type === 'plate' && e.signal === door.signal) parts.push(`plate ${e.exact ? '=' : '≥'}${e.need}`);
+      if (e.type === 'beam') {
+        if (e.signals.level === door.signal) parts.push('balance level');
+        if (e.signals.left === door.signal) parts.push('balance tips left');
+        if (e.signals.right === door.signal) parts.push('balance tips right');
+      }
+      if (e.type === 'throat' && door.signal && e.signal === door.signal) parts.push('throats full');
+    }
+    if (door.invert) return parts.length ? 'while ' + parts[0] + ' is NOT met' : null;
+    return parts.length ? [...new Set(parts)].join(' + ') : null;
   }
   clearLabels() { for (const [, el] of this.labelMap) el.remove(); this.labelMap.clear(); }
 
@@ -186,11 +247,11 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- toast & banner
-  toast(text) {
-    this.toastEl.textContent = text;
+  toast(text, ms = 1400) {
+    this.toastEl.innerHTML = KEY_HTML(text);
     this.toastEl.classList.add('show');
     clearTimeout(this.toastT);
-    this.toastT = setTimeout(() => this.toastEl.classList.remove('show'), 1400);
+    this.toastT = setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
   failToast(reason) { if (FAIL_TEXT[reason]) this.toast(FAIL_TEXT[reason]); }
   banner(t, s) {

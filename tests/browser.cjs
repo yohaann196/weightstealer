@@ -9,7 +9,7 @@ const level = process.argv[3] || '0';
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto('file://' + path.resolve(__dirname, '../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../index.html') + '?noguide');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: out + '/title.png' });
   await page.evaluate((i) => window.game.startLevel(+i, { skipIntro: true }), level);
